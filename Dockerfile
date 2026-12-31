@@ -84,7 +84,7 @@ FROM ${RUNNER_IMAGE} AS runtime
 
 RUN apt-get update -y \
  && apt-get install -y --no-install-recommends \
-      libstdc++6 openssl libncurses6 locales ca-certificates \
+      libstdc++6 openssl libncurses6 locales ca-certificates util-linux \
  && apt-get clean \
  && rm -rf /var/lib/apt/lists/* \
  && sed -i '/en_US.UTF-8/s/^# //g' /etc/locale.gen \
@@ -101,8 +101,9 @@ ENV LANG=en_US.UTF-8 \
     BUNSTEAD_HOME=/opt/bunstead \
     HOME=/data
 
-# Non-root runtime user. On Unraid, make sure the appdata directory mapped
-# to /data is writable by uid/gid 1000 (or adjust ownership on the host).
+# Default non-root runtime identity. The entrypoint starts as root only to
+# fix /data ownership for PUID/PGID (Unraid template defaults to 99:100),
+# then drops privileges before starting the app.
 RUN groupadd --gid 1000 bunstead \
  && useradd --uid 1000 --gid bunstead --home-dir /data --shell /usr/sbin/nologin bunstead \
  && mkdir -p /data /app \
@@ -122,7 +123,8 @@ COPY --from=bun-builder /usr/local/bin/bun /usr/local/bin/bun
 COPY --from=bun-builder --chown=bunstead:bunstead /build/packages /opt/bunstead/packages
 COPY --from=bun-builder --chown=bunstead:bunstead /build/examples /opt/bunstead/examples
 
-USER bunstead
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
 EXPOSE 4000
 VOLUME ["/data"]
@@ -132,4 +134,5 @@ VOLUME ["/data"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
   CMD bun -e "const r = await fetch('http://127.0.0.1:' + (process.env.PORT || 4000) + '/health'); process.exit(r.ok ? 0 : 1)"
 
-CMD ["/bin/sh", "-c", "mkdir -p /data/control /data/spaces /data/apps && exec /app/bin/bunstead start"]
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
+CMD ["/app/bin/bunstead", "start"]
