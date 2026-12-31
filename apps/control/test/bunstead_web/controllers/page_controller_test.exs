@@ -1,8 +1,8 @@
 defmodule BunsteadWeb.PageControllerTest do
   use BunsteadWeb.ConnCase
 
-  test "GET /", %{conn: conn} do
+  test "GET / redirects to first-run setup before initialization", %{conn: conn} do
     conn = get(conn, ~p"/")
-    assert html_response(conn, 200) =~ "Your homestead for AI-built apps."
+    assert redirected_to(conn) == ~p"/setup"
   end
 end
