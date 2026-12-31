@@ -48,7 +48,7 @@ if config_env() == :prod do
   # `bin/bunstead start` usable outside the container image.
   File.mkdir_p!(Path.dirname(database_path))
 
-  config :bunstead, data_dir: data_dir
+  config :bunstead, data_dir: data_dir, boot_backup: true
 
   config :bunstead, Bunstead.Repo,
     database: database_path,

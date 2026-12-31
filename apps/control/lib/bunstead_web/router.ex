@@ -8,6 +8,16 @@ defmodule BunsteadWeb.Router do
     plug :put_root_layout, html: {BunsteadWeb.Layouts, :root}
     plug :protect_from_forgery
     plug :put_secure_browser_headers
+    plug BunsteadWeb.Plugs.UserAuth, :fetch_current_user
+    plug BunsteadWeb.Plugs.UserAuth, :require_setup_or_auth
+  end
+
+  pipeline :authenticated do
+    plug BunsteadWeb.Plugs.UserAuth, :require_authenticated_user
+  end
+
+  pipeline :admin do
+    plug BunsteadWeb.Plugs.UserAuth, :require_admin
   end
 
   pipeline :api do
@@ -23,7 +33,33 @@ defmodule BunsteadWeb.Router do
   scope "/", BunsteadWeb do
     pipe_through :browser
 
-    get "/", PageController, :home
+    get "/setup", AuthController, :setup
+    post "/setup", AuthController, :create_setup
+    get "/login", AuthController, :login
+    post "/login", AuthController, :create_login
+    post "/logout", AuthController, :logout
+    get "/register/:token", AuthController, :register
+    post "/register/:token", AuthController, :create_register
+  end
+
+  scope "/", BunsteadWeb do
+    pipe_through [:browser, :authenticated]
+
+    get "/", DashboardController, :home
+    post "/prompt", DashboardController, :create_prompt
+    get "/settings", DashboardController, :settings
+    post "/settings", DashboardController, :update_settings
+
+    resources "/spaces", SpaceController
+    resources "/spaces/:space_id/apps", AppController
+  end
+
+  scope "/admin", BunsteadWeb do
+    pipe_through [:browser, :authenticated, :admin]
+
+    get "/", AdminController, :index
+    post "/invites", AdminController, :create_invite
+    post "/invites/:id/revoke", AdminController, :revoke_invite
   end
 
   # Other scopes may use custom stacks.

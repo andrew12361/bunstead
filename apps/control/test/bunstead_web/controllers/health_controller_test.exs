@@ -7,7 +7,7 @@ defmodule BunsteadWeb.HealthControllerTest do
     assert %{
              "ok" => true,
              "service" => "bunstead",
-             "stage" => "stage-1-skeleton",
+             "stage" => "stage-2-accounts",
              "database" => "ok"
            } = json_response(conn, 200)
   end

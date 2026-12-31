@@ -20,6 +20,20 @@ Bunstead is a self-hosted platform where each user has a space, prompts AI to cr
 
 Inspectability is a product feature, not a debug mode: current actions, data, schedules, source, and version history should be visible up front for every app, and historical data must never be presented as current state.
 
+## Reference products and design bar
+
+Bunstead is held to a professional-product bar. Feature completeness is
+benchmarked against **Lovable** (prompt-first building: Plan/Build/Chat
+modes, live preview, publish flow, version history, Git sync, security
+scans) and **Replit** (workspace completeness: editor, console/logs,
+database, secrets, checkpoints, deployments, templates/imports). The
+visual design language follows **OpenHands**: dark, dense, IDE-like,
+chat beside a tabbed workspace. See [design.md](design.md) for tokens
+and layout rules, and the
+[feature-completeness matrix](roadmap.md#feature-completeness-matrix)
+for which stage delivers each expected feature. Unimplemented surfaces
+appear in the shell disabled and stage-labeled — never as fake controls.
+
 ## What Bunstead is not
 
 - **Not a general-purpose PaaS.** It runs apps it generated from its own template/SDK, not arbitrary Docker images or arbitrary repositories.
@@ -40,12 +54,12 @@ Inspectability is a product feature, not a debug mode: current actions, data, sc
 
 | Capability | Stage | Status |
 | --- | --- | --- |
-| Repo, Phoenix skeleton, Docker image, GHCR publishing, Unraid template | 1 | In progress |
-| Accounts, spaces, first-run setup, app registry (metadata only) | 2 | Planned |
-| Bun app runtime: template, SDK, action gateway, per-app SQLite | 3 | Planned |
-| AI builder: prompt → generate/edit → validate → deploy, versions, rollback | 4 | Planned |
-| Scheduling: definitions, occurrences, run history, action invocation | 5 | Planned |
-| Hardening: backup/restore tooling, observability, resource limits, export | 6 | Planned |
+| Repo, Phoenix skeleton, Docker image, GHCR publishing, Unraid template | 1 | Implemented |
+| Accounts, spaces, first-run setup, app registry (metadata only), professional shell: prompt-first home, project grid, app workspace shell, settings hub | 2 | In progress |
+| Bun app runtime: template, SDK, action gateway, per-app SQLite, live preview, data browser, logs, publish | 3 | Planned |
+| AI builder: Plan/Build/Chat, prompt → generate/edit → validate → deploy, code tab, templates/import, secrets/connectors, providers/budgets, security scan, versions, rollback | 4 | Planned |
+| Scheduling: definitions, occurrences, run history, action invocation, Activity/Schedules surfaces | 5 | Planned |
+| Hardening: backup/restore UI, observability, audit log, resource limits, export, Git sync, share roles | 6 | Planned |
 
 Details and exit criteria: [roadmap.md](roadmap.md).
 

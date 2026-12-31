@@ -2,7 +2,7 @@
 
 Bunstead runs AI-generated code on a home server. That is the product, and it is also the risk. This document states the threat model plainly so design and marketing claims never outrun it.
 
-**Stage note:** Stage 1 is a skeleton with no generated-code execution. The controls below are requirements for the stages that introduce each capability, not descriptions of current behavior.
+**Stage note:** Stage 2 implements invite-only accounts, Argon2 password hashing, revocable hashed session tokens, login lockout/rate limiting, and owner-scoped space/app authorization. There is still no generated-code execution; controls for later capabilities are requirements, not descriptions of current behavior.
 
 ## Trust assumptions
 

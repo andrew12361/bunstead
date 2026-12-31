@@ -4,7 +4,7 @@ Development proceeds in stages. Each stage ends at a **gate**: a demonstration o
 
 Status labels are used consistently across the docs: **implemented** (demonstrated), **in progress**, **planned**. Nothing planned may be described as a feature.
 
-## Stage 1 — Skeleton and packaging (in progress)
+## Stage 1 — Skeleton and packaging (implemented)
 
 Goal: prove the delivery path — repo → CI → GHCR image → Unraid — before building features.
 
@@ -26,7 +26,7 @@ Exit criteria (gate evidence):
 
 Feedback needed at gate: product name, repository visibility (public/private), image naming, and whether the packaging shape feels right.
 
-## Stage 2 — Accounts, spaces, app registry
+## Stage 2 — Accounts, spaces, app registry (in progress)
 
 Goal: the control plane becomes a real multi-user shell, still without generated code.
 
@@ -37,6 +37,12 @@ Scope:
 - Spaces per user; app registry records (name, owner, status) without runnable apps yet.
 - Control-plane database migrations and boot-time backup of the control database.
 - Basic admin settings (instance name, registration closed by default).
+- Professional product shell per [design.md](design.md): OpenHands-style dark
+  design language, icon rail + sidebar + topbar, split-screen auth,
+  prompt-first home (submitting creates a draft project until the Stage 4
+  builder exists), project grid, app workspace shell, settings hub.
+  Future-stage surfaces render disabled with stage badges, never as
+  working controls.
 
 Exit criteria: two users with separate spaces cannot see each other's data; restart preserves state; migrations run cleanly on upgrade from the Stage 1 image.
 
@@ -54,6 +60,9 @@ Scope:
 - Action gateway: authn/authz, envelope validation, dispatch, logging.
 - Serving app frontends with CSP and origin isolation.
 - Manual deploy/rollback of versions via UI or CLI.
+- App workspace becomes real: live Preview tab, Data browser (per-app
+  SQLite tables/rows), Logs tab (worker + action logs), Publish flow
+  (preview vs. published version are separate, Lovable-style).
 
 Exit criteria: a sample dashboard (hand-written) is deployed, serves data from its own SQLite DB through actions, survives worker kill and container restart, and rolls back to a prior version. A second app cannot read the first app's data through any tested path.
 
@@ -68,7 +77,16 @@ Scope:
 - AI provider abstraction with one hosted provider; admin-configured model and key.
 - Builder loop: structured file operations → staging version → build → validate (typecheck, contract checks, smoke actions, static checks) → bounded repair attempts → deploy.
 - Chat UI per space; edit-by-prompt on existing apps; visible diffs and version history.
+- Plan / Build / Chat modes (Lovable-style): plan approves before code
+  changes, chat answers without touching code.
+- Code tab: inspect (and hand-edit) generated source in the workspace.
+- Templates and import (start from a template, ZIP, or existing code).
+- Secrets/connectors: encrypted per-app secrets and external-service
+  connectors, granted explicitly per app.
+- Global search / command palette.
 - Token/time budgets per build; prompt/response logging with redaction.
+- Security scan of generated code before publish (quick scan on publish,
+  deep scan on demand).
 - Confirmation policy for deploys (decided at gate entry).
 
 Exit criteria: from a cold start, a user prompts for a non-trivial dashboard and gets a working deployed app; a follow-up prompt edits it; a deliberately broken generation fails validation without taking down the previous version; rollback works.
@@ -84,6 +102,7 @@ Scope:
 - Schedule definitions (one-time, interval, daily/weekly/monthly, cron), IANA timezones, enabled flag, overlap and misfire policies.
 - Occurrence claiming with idempotency keys; execution through the gateway dispatch path.
 - Run history UI: scheduled time, input, output/error, delivery status.
+- Central Schedules and Activity surfaces in the shell navigation.
 - Engine decision at gate entry: Oban (and its database requirements) vs. purpose-built scheduler on SQLite. The model in [architecture.md](architecture.md#scheduling-model) holds either way.
 
 Exit criteria: a daily refresh schedule fires unattended, appears in run history, does not double-fire across a container restart during its window, and can be disabled/removed from one central list.
@@ -96,8 +115,10 @@ Goal: trustworthy daily-driver status for a household.
 
 Scope:
 
-- Consistent backup snapshot command/endpoint; documented and tested restore.
-- App export (source + database, no secrets).
+- Consistent backup snapshot command/endpoint; documented and tested restore,
+  with a Backups settings UI (Stage 2 ships boot-time snapshots only).
+- App export (source + database, no secrets) and Git sync/export per app.
+- Share roles per space/app (viewer/editor) beyond per-user spaces.
 - Metrics and richer observability; audit log UI.
 - Resource-limit tuning, egress enforcement review, dependency allowlist process.
 - Upgrade/downgrade documentation; release notes discipline; multi-arch images if warranted.
@@ -105,6 +126,41 @@ Scope:
 Exit criteria: backup taken from a running instance restores onto a clean install with apps, data, schedules, and users intact; the security document's controls are each either implemented or explicitly listed as limitations.
 
 Feedback needed: whether to pursue harder isolation (per-app containers), public release readiness, and any hosted/paid direction.
+
+## Feature-completeness matrix
+
+Reference products studied for feature completeness: **Lovable**
+(prompt-first builder) and **Replit** (full workspace), with **OpenHands**
+as the design-language reference ([design.md](design.md)). Each expected
+feature is mapped to the Bunstead stage that delivers it. "Shell" means
+the surface exists in the UI, disabled and stage-labeled.
+
+| Feature (reference) | Bunstead stage | Status |
+| --- | --- | --- |
+| Prompt-first home with suggestion chips (Lovable) | 2 shell → 4 generation | In progress (draft projects) |
+| Project grid with status (Lovable/Replit) | 2 | In progress |
+| Workspaces/spaces + members, invite roles (both) | 2 | In progress |
+| Settings hub: general/people/providers/secrets/backups/security/system | 2 shell | In progress |
+| Live preview beside chat (Lovable) | 3 preview, 4 chat | Planned |
+| Publish separate from preview (Lovable) | 3 | Planned |
+| Data browser per app (Replit) | 3 | Planned |
+| Logs/console per app (Replit/OpenHands) | 3 | Planned |
+| Plan / Build / Chat modes (Lovable) | 4 | Planned |
+| Code editor / source inspection (both) | 4 | Planned |
+| Versions, checkpoints, rollback (both) | 3 deploy/rollback, 4 history UI | Planned |
+| Templates / import code (both) | 4 | Planned |
+| Secrets & connectors (Replit) | 4 | Planned |
+| AI providers, model choice, budgets (both) | 4 | Planned |
+| Security scan before publish (Lovable) | 4 | Planned |
+| Global search / command palette (both) | 4 | Planned |
+| Schedules + run history / activity (Bunstead core) | 5 | Planned |
+| Backups, restore, export (Replit) | 2 boot snapshots → 6 UI/restore | Planned |
+| Git sync / export per app (both) | 6 | Planned |
+| Share roles viewer/editor per app (Lovable) | 6 | Planned |
+| Audit log (Replit) | 6 | Planned |
+| Custom domains / public hosting (both) | Beyond 6 | Uncommitted |
+| Real-time collaboration (Replit) | Beyond 6 | Uncommitted |
+| Mobile apps (Lovable) | Beyond 6 | Uncommitted |
 
 ## Beyond Stage 6 (uncommitted)
 

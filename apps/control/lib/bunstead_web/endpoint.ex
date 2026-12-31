@@ -8,7 +8,10 @@ defmodule BunsteadWeb.Endpoint do
     store: :cookie,
     key: "_bunstead_key",
     signing_salt: "ntB3d1Bk",
-    same_site: "Lax"
+    encryption_salt: "bunstead-session-v1",
+    same_site: "Lax",
+    http_only: true,
+    max_age: 30 * 24 * 60 * 60
   ]
 
   socket "/live", Phoenix.LiveView.Socket,

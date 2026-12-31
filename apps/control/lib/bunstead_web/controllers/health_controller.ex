@@ -14,7 +14,7 @@ defmodule BunsteadWeb.HealthController do
           ok: true,
           service: "bunstead",
           version: version(),
-          stage: "stage-1-skeleton",
+          stage: "stage-2-accounts",
           database: "ok"
         })
 
@@ -25,7 +25,7 @@ defmodule BunsteadWeb.HealthController do
           ok: false,
           service: "bunstead",
           version: version(),
-          stage: "stage-1-skeleton",
+          stage: "stage-2-accounts",
           database: "unavailable"
         })
     end

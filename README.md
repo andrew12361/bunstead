@@ -4,7 +4,7 @@
 
 Bunstead is an early-stage, self-hosted AI app platform designed for Unraid and other home servers. The intended experience is simple: each user has a space, describes a dashboard or app in chat, and the platform builds, versions, runs, and schedules it.
 
-> **Status: Stage 1 skeleton.** Bunstead is not yet a usable AI app platform. Stage 1 establishes the repository, Phoenix control plane, container packaging, and project documentation. Authentication, spaces, AI generation, integrated Bun app execution through the gateway, and scheduling are planned stages, not current features. A standalone Bun app SDK, runner, and example dashboard exist as Stage 1 prototypes, but Phoenix does not supervise or proxy them yet. See the [roadmap](docs/roadmap.md) for the stage gates.
+> **Status: Stage 2 in progress.** The Phoenix control plane now has first-run admin setup, invite-only accounts, sessions, per-user spaces, and an app registry. AI generation, integrated Bun app execution through the gateway, and scheduling are planned stages, not current features. A standalone Bun app SDK, runner, and example dashboard exist as prototypes, but Phoenix does not supervise or proxy them yet. The published GHCR image may lag this repository until the Stage 2 changes pass CI and publish. See the [roadmap](docs/roadmap.md) for the stage gates.
 
 ## Chosen architecture
 
@@ -33,29 +33,30 @@ Scheduler ──► claims due occurrence ──► invokes the named Bun action
 
 The browser never talks to a Bun worker directly, and scheduled jobs bypass the browser entirely. This is an API/RPC model, not server-side rendering: backend actions return JSON and React renders it.
 
-## Stage 1 scope
+## Implemented so far
 
-Stage 1 is a skeleton whose only job is to prove the packaging path end to end:
+Stage 1 proved the packaging path end to end, and Stage 2 adds the multi-user control-plane shell:
 
-- Phoenix application that boots and serves a placeholder page and health endpoint.
+- Phoenix application with first-run setup, invite-only login, spaces, app registry, admin people/invites, and a health endpoint.
+- Professional product shell ([design language](docs/design.md)): dark IDE-style layout, prompt-first home (creates draft projects until the Stage 4 builder), project grid, app workspace shell, and settings hub; future-stage surfaces are disabled and stage-labeled.
 - Standalone Bun app SDK (`packages/app-sdk`), runner (`packages/runner`), and example dashboard (`examples/hello-dashboard`) proving the action contract outside the gateway.
 - Dockerfile producing one image containing Phoenix and Bun.
 - GitHub Actions workflow that builds the image and publishes it to GHCR.
 - Unraid template referencing the GHCR image, one web port, and a persistent `/data` volume.
-- Product, architecture, security, and roadmap documentation (this repository's `docs/`).
+- Product, architecture, security, design, and roadmap documentation (this repository's `docs/`).
 
-Everything else — accounts, spaces, the AI builder, generated-app runtime, scheduler — arrives in later stages, each with a feedback gate before the next begins. The [roadmap](docs/roadmap.md) defines what "done" means at each gate so progress claims stay checkable.
+The AI builder, generated-app runtime, and scheduler arrive in later stages, each with a feedback gate before the next begins. The [roadmap](docs/roadmap.md) defines what "done" means at each gate so progress claims stay checkable.
 
-## Planned installation (image not yet published)
+## Installation
 
-Once Stage 1 CI/GHCR verification is complete, installation on Unraid is intended to be:
+On Unraid:
 
 1. Install from the Unraid template (or add a container manually) using the GHCR image.
 2. Map a persistent appdata directory to `/data`.
 3. Set the web port and required environment variables (for example, a secret key base; AI provider keys arrive with the builder stage).
-4. Open the web UI and complete first-run setup (planned with the accounts stage).
+4. Open the web UI and complete first-run setup to create the admin account and first space.
 
-The intended image is `ghcr.io/andrew12361/bunstead:latest`, with the draft Unraid template at `unraid/bunstead.xml`. Do not treat the image as available until the Stage 1 gate evidence in the roadmap is satisfied.
+The image is `ghcr.io/andrew12361/bunstead:latest`, with the Unraid template at `unraid/bunstead.xml`.
 
 ## Development
 

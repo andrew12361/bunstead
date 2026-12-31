@@ -10,6 +10,8 @@ defmodule Bunstead.Application do
     children = [
       BunsteadWeb.Telemetry,
       Bunstead.Repo,
+      Bunstead.BootBackup,
+      Bunstead.Accounts.LoginLimiter,
       {Ecto.Migrator,
        repos: Application.fetch_env!(:bunstead, :ecto_repos), skip: skip_migrations?()},
       {DNSCluster, query: Application.get_env(:bunstead, :dns_cluster_query) || :ignore},

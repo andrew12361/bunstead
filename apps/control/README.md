@@ -1,11 +1,12 @@
 # Bunstead control plane
 
-Phoenix application for Bunstead's Elixir control plane. Stage 1 is a bootable
-skeleton: landing page, `/health`, SQLite-backed Ecto repo, and production
-runtime configuration for the one-container GHCR/Unraid image.
+Phoenix application for Bunstead's Elixir control plane. Stage 2 adds
+first-run admin setup, invite-only accounts, revocable sessions, per-user
+spaces, an app registry, admin people/invites, `/health`, and boot-time
+control-database backup before release migrations.
 
-Accounts, spaces, the AI builder, Bun worker supervision, the action gateway,
-and scheduling are later stages. See the repository root `docs/roadmap.md`.
+The AI builder, Bun worker supervision, the action gateway, and scheduling
+are later stages. See the repository root `docs/roadmap.md`.
 
 ## Development
 

@@ -1,6 +1,6 @@
 # Bunstead architecture
 
-This document describes the chosen architecture and the planned design. Stage 1 implements only the skeleton (Phoenix app, container, CI, template); components marked **planned** do not exist yet. See [roadmap.md](roadmap.md) for sequencing and [ADR 0001](decisions/0001-elixir-control-plane-bun-apps.md) for the decision record.
+This document describes the chosen architecture and the planned design. Stage 2 implements accounts, sessions, spaces, and app-registry metadata in the Phoenix control plane; components marked **planned** do not exist yet. See [roadmap.md](roadmap.md) for sequencing and [ADR 0001](decisions/0001-elixir-control-plane-bun-apps.md) for the decision record.
 
 ## Overview
 
@@ -8,9 +8,9 @@ This document describes the chosen architecture and the planned design. Stage 1 
 ┌──────────────────────────── one container image ────────────────────────────┐
 │                                                                             │
 │  Elixir / Phoenix control plane                                             │
-│  ├── Web UI (LiveView): auth, spaces, chat, app management   [planned]      │
+│  ├── Web UI: auth, spaces, app registry [implemented]; chat [planned]      │
 │  ├── AI builder orchestration                                [planned]      │
-│  ├── App registry: versions, deployments, rollback           [planned]      │
+│  ├── App registry metadata [implemented]; versions/deployments [planned]      │
 │  ├── Scheduler + job workers (Oban target)                   [planned]      │
 │  └── Action gateway: authn/authz, validation, dispatch       [planned]      │
 │              │                                                              │
@@ -39,7 +39,7 @@ This document describes the chosen architecture and the planned design. Stage 1 
 Responsibilities, in stage order:
 
 1. **Stage 1:** boot, placeholder page, health endpoint.
-2. **Stage 2:** user accounts, sessions, spaces, first-run setup, app registry metadata.
+2. **Stage 2 (implemented):** user accounts, sessions, spaces, first-run setup, app registry metadata.
 3. **Stage 3:** action gateway and Bun worker supervision.
 4. **Stage 4:** AI builder orchestration (provider calls, build pipeline, validation loop).
 5. **Stage 5:** scheduler and job execution.

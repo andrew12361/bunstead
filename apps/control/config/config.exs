@@ -10,7 +10,8 @@ import Config
 config :bunstead,
   ecto_repos: [Bunstead.Repo],
   generators: [timestamp_type: :utc_datetime, binary_id: true],
-  data_dir: System.get_env("BUNSTEAD_DATA_DIR", "/data")
+  data_dir: System.get_env("BUNSTEAD_DATA_DIR", "/data"),
+  boot_backup: false
 
 # Configure the endpoint
 config :bunstead, BunsteadWeb.Endpoint,
