@@ -68,7 +68,7 @@ defmodule BunsteadWeb.DashboardPromptTest do
     assert body =~ "Stage 6"
   end
 
-  test "app workspace shell labels future tabs", %{conn: conn} do
+  test "app workspace has real Stage 3 tabs, future stages labeled", %{conn: conn} do
     %{user: admin, space: space} = Fixtures.setup_admin!()
     {:ok, app} = Registry.create_app(admin, space.id, %{"name" => "Weather"})
 
@@ -80,7 +80,8 @@ defmodule BunsteadWeb.DashboardPromptTest do
 
     assert body =~ "Preview"
     assert body =~ "Plan"
-    assert body =~ "not running yet"
-    assert body =~ "Stage 3"
+    assert body =~ "Deploy template"
+    assert body =~ "Stage 4"
+    assert body =~ "Stage 5"
   end
 end

@@ -12,6 +12,11 @@ defmodule Bunstead.Registry.App do
     field :status, Ecto.Enum, values: [:draft, :ready, :deployed, :archived], default: :draft
     field :current_version, :string
     belongs_to :space, Bunstead.Spaces.Space
+
+    belongs_to :current_version_record, Bunstead.Registry.AppVersion,
+      foreign_key: :current_version_id
+
+    has_many :versions, Bunstead.Registry.AppVersion
     timestamps(type: :utc_datetime)
   end
 

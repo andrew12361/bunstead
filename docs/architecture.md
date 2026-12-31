@@ -1,6 +1,6 @@
 # Bunstead architecture
 
-This document describes the chosen architecture and the planned design. Stage 2 implements accounts, sessions, spaces, and app-registry metadata in the Phoenix control plane; components marked **planned** do not exist yet. See [roadmap.md](roadmap.md) for sequencing and [ADR 0001](decisions/0001-elixir-control-plane-bun-apps.md) for the decision record.
+This document describes the chosen architecture and the planned design. Stage 2 implements accounts/sessions/spaces/registry; Stage 3 implements the Bun runtime (versions, template build/deploy, worker supervision, gateway) locally awaiting its gate; components marked **planned** do not exist yet. See [roadmap.md](roadmap.md) for sequencing and [ADR 0001](decisions/0001-elixir-control-plane-bun-apps.md) for the decision record.
 
 ## Overview
 
@@ -10,14 +10,14 @@ This document describes the chosen architecture and the planned design. Stage 2 
 │  Elixir / Phoenix control plane                                             │
 │  ├── Web UI: auth, spaces, app registry [implemented]; chat [planned]      │
 │  ├── AI builder orchestration                                [planned]      │
-│  ├── App registry metadata [implemented]; versions/deployments [planned]      │
+│  ├── App registry + versions/deployments [implemented]      │
 │  ├── Scheduler + job workers (Oban target)                   [planned]      │
-│  └── Action gateway: authn/authz, validation, dispatch       [planned]      │
+│  └── Action gateway: authn/authz, dispatch                    [implemented]      │
 │              │                                                              │
 │              ├── serves built React/TypeScript bundles                      │
 │              └── forwards {action, args} JSON to Bun workers                │
 │                                                                             │
-│  Bun app workers (one supervised process per running app)    [planned]      │
+│  Bun app workers (one supervised process per running app)    [implemented]      │
 │  ├── TypeScript backend actions (defineAction + Zod schemas)                │
 │  └── per-app SQLite database via injected ctx.db()                          │
 │                                                                             │
@@ -40,7 +40,7 @@ Responsibilities, in stage order:
 
 1. **Stage 1:** boot, placeholder page, health endpoint.
 2. **Stage 2 (implemented):** user accounts, sessions, spaces, first-run setup, app registry metadata.
-3. **Stage 3:** action gateway and Bun worker supervision.
+3. **Stage 3 (implemented):** action gateway, Bun worker supervision (on-demand start, health check, capped-backoff restart, 15-minute idle stop), immutable versions under `$BUNSTEAD_DATA_DIR/apps/<app-id>/versions/<n>/{source,dist}` with `app.db` outside versions, template build/deploy/rollback, read-only Code/Data tabs, worker Logs tab.
 4. **Stage 4:** AI builder orchestration (provider calls, build pipeline, validation loop).
 5. **Stage 5:** scheduler and job execution.
 6. **Stage 6:** backup/restore tooling, metrics, audit log surfaces.
@@ -61,7 +61,7 @@ app/
 └── app.db             per-app SQLite database (runtime state, not source)
 ```
 
-Bunstead provides its own small SDK (planned, Stage 3) with:
+Bunstead provides its own small SDK (implemented, Stage 1/3) with:
 
 - `defineAction({ request, response, handler })` — typed action definitions;
 - a typed client proxy so React calls actions as functions while transport stays JSON;
@@ -78,7 +78,7 @@ The browser posts JSON to Phoenix, never to Bun directly:
 { "action": "getDashboard", "args": {} }
 ```
 
-Phoenix authenticates the user, authorizes them against the space/app, validates the envelope, dispatches to the app's Bun worker over a local channel (stdio JSON-lines or loopback HTTP — implementation choice at Stage 3), enforces timeouts and response size limits, and returns the action's JSON. The worker validates arguments against the action's Zod schema before the handler runs.
+Phoenix authenticates the user, authorizes them against the space/app (other users get 404), and proxies to the app's Bun worker over loopback HTTP with an `x-request-id`, a 1 MiB body limit, a 35s timeout, same-origin checks, and CSP headers on served client files. Static serving is traversal-safe. The worker validates arguments against the action's Zod schema before the handler runs.
 
 Scheduled invocations use the same dispatch path with a system principal, so authorization, logging, and limits apply uniformly.
 

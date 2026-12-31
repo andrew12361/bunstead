@@ -16,6 +16,14 @@ defmodule BunsteadWeb.Router do
     plug BunsteadWeb.Plugs.UserAuth, :require_authenticated_user
   end
 
+  # App gateway: session auth, no CSRF (same-origin check in controller,
+  # SameSite=Lax cookie), JSON + static responses.
+  pipeline :gateway do
+    plug :fetch_session
+    plug BunsteadWeb.Plugs.UserAuth, :fetch_current_user
+    plug BunsteadWeb.Plugs.UserAuth, :require_authenticated_user
+  end
+
   pipeline :admin do
     plug BunsteadWeb.Plugs.UserAuth, :require_admin
   end
@@ -52,6 +60,15 @@ defmodule BunsteadWeb.Router do
 
     resources "/spaces", SpaceController
     resources "/spaces/:space_id/apps", AppController
+    post "/spaces/:space_id/apps/:id/deploy", AppController, :deploy
+    post "/spaces/:space_id/apps/:id/versions/:version_id/deploy", AppController, :deploy_version
+  end
+
+  scope "/", BunsteadWeb do
+    pipe_through :gateway
+
+    post "/apps/:space_id/:app_id/actions", GatewayController, :actions
+    get "/apps/:space_id/:app_id/*path", GatewayController, :serve
   end
 
   scope "/admin", BunsteadWeb do

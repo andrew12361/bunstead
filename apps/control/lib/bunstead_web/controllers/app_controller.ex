@@ -1,6 +1,6 @@
 defmodule BunsteadWeb.AppController do
   use BunsteadWeb, :controller
-  alias Bunstead.{Registry, Spaces}
+  alias Bunstead.{Registry, Runtime, Spaces}
 
   def index(conn, %{"space_id" => space_id}) do
     case Spaces.get_owned_space(conn.assigns.current_user, space_id) do
@@ -35,10 +35,80 @@ defmodule BunsteadWeb.AppController do
     end
   end
 
-  def show(conn, %{"space_id" => space_id, "id" => id}) do
+  def show(conn, %{"space_id" => space_id, "id" => id} = params) do
     case Registry.get_owned_app(conn.assigns.current_user, space_id, id) do
-      nil -> not_found(conn)
-      {space, app} -> render(conn, :show, space: space, app: app)
+      nil ->
+        not_found(conn)
+
+      {space, app} ->
+        version = Runtime.current_version(app)
+        tab = params["tab"] || "preview"
+
+        render(conn, :show,
+          space: space,
+          app: app,
+          tab: tab,
+          version: version,
+          versions: Runtime.list_versions(app),
+          worker_status: Runtime.worker_status(app),
+          logs: Runtime.worker_logs(app),
+          files: Runtime.source_files(app, version),
+          file: params["file"],
+          file_content: file_content(app, version, params["file"]),
+          tables: Runtime.data_tables(app)
+        )
+    end
+  end
+
+  defp file_content(_app, nil, _file), do: nil
+  defp file_content(_app, _version, nil), do: nil
+
+  defp file_content(app, version, file) do
+    case Runtime.read_source(app, version, file) do
+      {:ok, content} -> content
+      _ -> nil
+    end
+  end
+
+  def deploy(conn, %{"space_id" => space_id, "id" => id}) do
+    case Registry.get_owned_app(conn.assigns.current_user, space_id, id) do
+      nil ->
+        not_found(conn)
+
+      {_space, app} ->
+        case Runtime.deploy_template(app) do
+          {:ok, _app, version} ->
+            conn
+            |> put_flash(:info, "Deployed template as v#{version.version}.")
+            |> redirect(to: ~p"/spaces/#{space_id}/apps/#{id}?tab=preview")
+
+          {:error, version} ->
+            conn
+            |> put_flash(:error, "Build failed: #{version.error}")
+            |> redirect(to: ~p"/spaces/#{space_id}/apps/#{id}?tab=versions")
+        end
+    end
+  end
+
+  def deploy_version(conn, %{"space_id" => space_id, "id" => id, "version_id" => version_id}) do
+    case Registry.get_owned_app(conn.assigns.current_user, space_id, id) do
+      nil ->
+        not_found(conn)
+
+      {_space, app} ->
+        version = Enum.find(Runtime.list_versions(app), &(&1.id == version_id))
+
+        case version && Runtime.deploy_version(app, version) do
+          {:ok, _app, version} ->
+            conn
+            |> put_flash(:info, "Now serving v#{version.version}.")
+            |> redirect(to: ~p"/spaces/#{space_id}/apps/#{id}?tab=versions")
+
+          _ ->
+            conn
+            |> put_flash(:error, "That version cannot be deployed.")
+            |> redirect(to: ~p"/spaces/#{space_id}/apps/#{id}?tab=versions")
+        end
     end
   end
 

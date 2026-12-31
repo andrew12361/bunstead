@@ -11,7 +11,8 @@ config :bunstead,
   ecto_repos: [Bunstead.Repo],
   generators: [timestamp_type: :utc_datetime, binary_id: true],
   data_dir: System.get_env("BUNSTEAD_DATA_DIR", "/data"),
-  boot_backup: false
+  boot_backup: false,
+  runtime: [idle_timeout_ms: 15 * 60 * 1000, build_timeout_ms: 120_000]
 
 # Configure the endpoint
 config :bunstead, BunsteadWeb.Endpoint,

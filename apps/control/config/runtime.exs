@@ -50,6 +50,11 @@ if config_env() == :prod do
 
   config :bunstead, data_dir: data_dir, boot_backup: true
 
+  config :bunstead, :runtime,
+    data_dir: data_dir,
+    idle_timeout_ms: String.to_integer(System.get_env("BUNSTEAD_WORKER_IDLE_MS", "900000")),
+    build_timeout_ms: 120_000
+
   config :bunstead, Bunstead.Repo,
     database: database_path,
     pool_size: String.to_integer(System.get_env("POOL_SIZE") || "5"),

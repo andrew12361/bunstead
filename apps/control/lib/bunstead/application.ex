@@ -12,6 +12,8 @@ defmodule Bunstead.Application do
       Bunstead.Repo,
       Bunstead.BootBackup,
       Bunstead.Accounts.LoginLimiter,
+      {Registry, keys: :unique, name: Bunstead.Runtime.Registry},
+      {DynamicSupervisor, name: Bunstead.Runtime.WorkerSupervisor, strategy: :one_for_one},
       {Ecto.Migrator,
        repos: Application.fetch_env!(:bunstead, :ecto_repos), skip: skip_migrations?()},
       {DNSCluster, query: Application.get_env(:bunstead, :dns_cluster_query) || :ignore},

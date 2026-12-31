@@ -4,7 +4,7 @@
 
 Bunstead is an early-stage, self-hosted AI app platform designed for Unraid and other home servers. The intended experience is simple: each user has a space, describes a dashboard or app in chat, and the platform builds, versions, runs, and schedules it.
 
-> **Status: Stage 2 in progress.** The Phoenix control plane now has first-run admin setup, invite-only accounts, sessions, per-user spaces, and an app registry. AI generation, integrated Bun app execution through the gateway, and scheduling are planned stages, not current features. A standalone Bun app SDK, runner, and example dashboard exist as prototypes, but Phoenix does not supervise or proxy them yet. The published GHCR image may lag this repository until the Stage 2 changes pass CI and publish. See the [roadmap](docs/roadmap.md) for the stage gates.
+> **Status: Stage 3 implemented locally, awaiting gate.** Accounts, spaces, and the app registry work, and the Bun runtime now runs the bundled template end to end: immutable versions, build/deploy/rollback, supervised on-demand workers, an authenticated gateway with CSP, and Preview/Code/Data/Logs/Versions workspace tabs. AI generation (Stage 4) and scheduling (Stage 5) are planned, not current features. The published GHCR image may lag this repository until Stage 3 passes CI and publishes. See the [roadmap](docs/roadmap.md) for the stage gates.
 
 ## Chosen architecture
 

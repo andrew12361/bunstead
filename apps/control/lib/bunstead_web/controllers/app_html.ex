@@ -22,11 +22,7 @@ defmodule BunsteadWeb.AppHTML do
     """
   end
 
-  @doc """
-  App workspace shell. Preview/Code/Data/Logs/Versions/Schedules and the
-  Plan/Build/Chat panel are the Stage 3/4/5 surfaces, shown disabled and
-  labeled — never as working controls — until those stages land.
-  """
+  @doc "App workspace: real Preview/Code/Data/Logs/Versions (Stage 3); chat Stage 4, schedules Stage 5."
   def show(assigns) do
     ~H"""
     <Layouts.app
@@ -37,17 +33,20 @@ defmodule BunsteadWeb.AppHTML do
       subtitle={"#{@space.name} / #{@app.slug}"}
     >
       <:actions>
-        <span class="bs-btn bs-off" aria-disabled="true" title="Publishing arrives in Stage 3">
-          Publish <span class="bs-stage">Stage 3</span>
-        </span>
+        <form action={~p"/spaces/#{@space.id}/apps/#{@app.id}/deploy"} method="post">
+          <.csrf_input />
+          <button class="bs-btn bs-btn-primary">
+            {if @version, do: "Publish new version", else: "Deploy template"}
+          </button>
+        </form>
       </:actions>
 
       <div class="bs-tabs" role="tablist">
-        <span class="bs-tab bs-active">Preview</span>
-        <span class="bs-tab bs-off">Code <span class="bs-stage">Stage 4</span></span>
-        <span class="bs-tab bs-off">Data <span class="bs-stage">Stage 3</span></span>
-        <span class="bs-tab bs-off">Logs <span class="bs-stage">Stage 3</span></span>
-        <span class="bs-tab bs-off">Versions <span class="bs-stage">Stage 4</span></span>
+        <a
+          :for={tab <- ~w(preview code data logs versions)}
+          href={~p"/spaces/#{@space.id}/apps/#{@app.id}?tab=#{tab}"}
+          class={"bs-tab #{if @tab == tab, do: "bs-active"}"}
+        >{String.capitalize(tab)}</a>
         <span class="bs-tab bs-off">Schedules <span class="bs-stage">Stage 5</span></span>
         <a href={~p"/spaces/#{@space.id}/apps/#{@app.id}/edit"} class="bs-tab">Settings</a>
       </div>
@@ -65,8 +64,11 @@ defmodule BunsteadWeb.AppHTML do
               <p class="font-bold" style="color: var(--bs-muted)">Project</p>
               <p class="mt-1 flex items-center gap-2">
                 <.status_pill status={@app.status} />
+                <span :if={@worker_status == :running} class="bs-pill bs-pill-deployed">Running</span>
                 <span style="color: var(--bs-muted)">
-                  {if @app.current_version, do: @app.current_version, else: "Not deployed"}
+                  {if @version,
+                    do: "v#{@version.version} · worker #{@worker_status}",
+                    else: "Not deployed"}
                 </span>
               </p>
             </div>
@@ -75,8 +77,8 @@ defmodule BunsteadWeb.AppHTML do
               <p class="mt-1">{@app.description}</p>
             </div>
             <p style="color: var(--bs-muted)">
-              This is a registry record. Bun execution and deployment arrive in Stage 3;
-              prompt-to-app generation in Stage 4.
+              Stage 3 runtime: template app on Bun with its own SQLite database.
+              Prompt-to-app generation arrives in Stage 4.
             </p>
           </div>
           <div
@@ -92,24 +94,135 @@ defmodule BunsteadWeb.AppHTML do
         </section>
 
         <section>
-          <div class="bs-preview-frame">
-            <div class="bs-preview-bar">
-              <i></i><i></i><i></i>
-              <span class="ml-2">apps/{@app.slug} — not running yet</span>
-            </div>
-            <div class="py-20 text-center px-6">
-              <p class="text-2xl font-extrabold">{@app.name}</p>
-              <p class="mt-2" style="color: var(--bs-muted)">
-                Live preview arrives with the Bun runtime in Stage 3.
-              </p>
-              <a href={~p"/spaces/#{@space.id}/apps/#{@app.id}/edit"} class="bs-btn mt-6">Edit project</a>
-            </div>
-          </div>
-          <div class="bs-log mt-5">
-            <span style="color: var(--bs-yellow);font-weight:700">Logs</span><br />
-            [registry] {@app.slug} · status={@app.status} · version={@app.current_version || "none"}<br />
-            [runner] not started — Stage 3
-          </div>
+          <%= case @tab do %>
+            <% "code" -> %>
+              <div class="bs-card">
+                <h2 class="text-lg font-bold">
+                  Source {if @version, do: "(v#{@version.version}, read-only)"}
+                </h2>
+                <p :if={!@version} class="mt-3" style="color: var(--bs-muted)">
+                  Deploy the template to see its source.
+                </p>
+                <div class="mt-4 grid gap-4 md:grid-cols-[240px_minmax(0,1fr)]">
+                  <ul class="space-y-1 text-sm">
+                    <li :for={f <- @files}>
+                      <a
+                        href={~p"/spaces/#{@space.id}/apps/#{@app.id}?tab=code&file=#{f}"}
+                        style={
+                          if @file == f, do: "color: var(--bs-yellow)", else: "color: var(--bs-muted)"
+                        }
+                      >{f}</a>
+                    </li>
+                  </ul>
+                  <pre :if={@file_content} class="bs-log" style="white-space:pre-wrap">{@file_content}</pre>
+                  <p :if={@version && !@file_content} style="color: var(--bs-muted)">Pick a file.</p>
+                </div>
+              </div>
+            <% "data" -> %>
+              <div class="bs-card">
+                <h2 class="text-lg font-bold">Database (read-only)</h2>
+                <p :if={@tables == []} class="mt-3" style="color: var(--bs-muted)">
+                  No tables yet — deploy and open the app to create its database.
+                </p>
+                <table :if={@tables != []} class="bs-table mt-4 w-full">
+                  <thead>
+                    <tr>
+                      <th>Table</th><th>Rows</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr :for={t <- @tables}>
+                      <td>{t.name}</td><td>{t.rows}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            <% "logs" -> %>
+              <div class="bs-log">
+                <span style="color: var(--bs-yellow);font-weight:700">Worker logs</span><br />
+                <span :if={@logs == []}>[worker] not started yet — open Preview to start on demand</span>
+                <span :for={line <- @logs}>{line}<br /></span>
+              </div>
+            <% "versions" -> %>
+              <div class="bs-card">
+                <h2 class="text-lg font-bold">Versions</h2>
+                <p :if={@versions == []} class="mt-3" style="color: var(--bs-muted)">
+                  No versions yet. Deploy the template to create v1.
+                </p>
+                <table :if={@versions != []} class="bs-table mt-4 w-full">
+                  <thead>
+                    <tr>
+                      <th>Version</th><th>Status</th><th>Checksum</th><th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr :for={v <- @versions}>
+                      <td>v{v.version}</td>
+                      <td>
+                        <.status_pill status={v.status} /><span
+                          :if={v.error}
+                          style="color: var(--bs-red)"
+                        >{v.error}</span>
+                      </td>
+                      <td style="color: var(--bs-muted)">
+                        {v.checksum && String.slice(v.checksum, 0, 12)}
+                      </td>
+                      <td>
+                        <form
+                          :if={v.status in [:ready, :deployed] && (!@version || @version.id != v.id)}
+                          action={~p"/spaces/#{@space.id}/apps/#{@app.id}/versions/#{v.id}/deploy"}
+                          method="post"
+                        >
+                          <.csrf_input /><button class="bs-btn bs-btn-sm">Deploy / rollback</button>
+                        </form>
+                        <span :if={@version && @version.id == v.id} style="color: var(--bs-green)">Current</span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            <% _ -> %>
+              <div class="bs-preview-frame">
+                <div class="bs-preview-bar">
+                  <i></i><i></i><i></i>
+                  <span class="ml-2">/apps/{@app.slug}{if @version,
+                    do: " · v#{@version.version}",
+                    else: " — not deployed"}</span>
+                  <a
+                    :if={@version}
+                    href={"/apps/#{@space.id}/#{@app.id}/"}
+                    target="_blank"
+                    class="bs-btn bs-btn-sm ml-auto"
+                  >Open app</a>
+                </div>
+                <iframe
+                  :if={@version}
+                  src={"/apps/#{@space.id}/#{@app.id}/"}
+                  style="width:100%;height:560px;border:0;background:#fff"
+                  title="App preview"
+                ></iframe>
+                <div :if={!@version} class="py-20 text-center px-6">
+                  <p class="text-2xl font-extrabold">{@app.name}</p>
+                  <p class="mt-2" style="color: var(--bs-muted)">
+                    Deploy the bundled template to run this app on Bun with its own SQLite database.
+                  </p>
+                  <form
+                    action={~p"/spaces/#{@space.id}/apps/#{@app.id}/deploy"}
+                    method="post"
+                    class="mt-6"
+                  >
+                    <.csrf_input /><button class="bs-btn bs-btn-primary">Deploy template</button>
+                  </form>
+                </div>
+              </div>
+              <div class="bs-log mt-5">
+                <span style="color: var(--bs-yellow);font-weight:700">Logs</span><br />
+                <span :if={@logs == []}>[worker] {if @version,
+                  do: "starts on demand when the app is opened",
+                  else: "not deployed"}</span>
+                <span :for={line <- Enum.take(@logs, -8)}>{line}<br /></span>
+              </div>
+          <% end %>
         </section>
       </div>
     </Layouts.app>
@@ -184,7 +297,7 @@ defmodule BunsteadWeb.AppHTML do
               </option>
             </select>
             <p class="bs-hint">
-              Registry status only until the Stage 3 runtime deploys real versions.
+              Status is managed by deploy/rollback in the workspace.
             </p>
           </div>
           <div class="bs-field">

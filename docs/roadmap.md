@@ -26,7 +26,7 @@ Exit criteria (gate evidence):
 
 Feedback needed at gate: product name, repository visibility (public/private), image naming, and whether the packaging shape feels right.
 
-## Stage 2 — Accounts, spaces, app registry (in progress)
+## Stage 2 — Accounts, spaces, app registry (implemented)
 
 Goal: the control plane becomes a real multi-user shell, still without generated code.
 
@@ -48,7 +48,7 @@ Exit criteria: two users with separate spaces cannot see each other's data; rest
 
 Feedback needed: account model (household invites vs. single admin), and whether spaces are per-user only or shareable later.
 
-## Stage 3 — Bun app runtime
+## Stage 3 — Bun app runtime (implemented locally, awaiting gate)
 
 Goal: a hand-written template app runs end to end through the gateway. No AI yet.
 
@@ -141,14 +141,14 @@ the surface exists in the UI, disabled and stage-labeled.
 | Project grid with status (Lovable/Replit) | 2 | In progress |
 | Workspaces/spaces + members, invite roles (both) | 2 | In progress |
 | Settings hub: general/people/providers/secrets/backups/security/system | 2 shell | In progress |
-| Live preview beside chat (Lovable) | 3 preview, 4 chat | Planned |
-| Publish separate from preview (Lovable) | 3 | Planned |
-| Data browser per app (Replit) | 3 | Planned |
-| Logs/console per app (Replit/OpenHands) | 3 | Planned |
+| Live preview beside chat (Lovable) | 3 preview, 4 chat | Preview implemented; chat planned |
+| Publish separate from preview (Lovable) | 3 | Implemented (deploy/publish versions) |
+| Data browser per app (Replit) | 3 | Implemented (read-only tables/rows) |
+| Logs/console per app (Replit/OpenHands) | 3 | Implemented (worker logs) |
 | Plan / Build / Chat modes (Lovable) | 4 | Planned |
-| Code editor / source inspection (both) | 4 | Planned |
-| Versions, checkpoints, rollback (both) | 3 deploy/rollback, 4 history UI | Planned |
-| Templates / import code (both) | 4 | Planned |
+| Code editor / source inspection (both) | 3 read-only, 4 edit | Read-only implemented |
+| Versions, checkpoints, rollback (both) | 3 deploy/rollback, 4 history UI | Implemented (versions tab) |
+| Templates / import code (both) | 3 bundled template, 4 import | Template deploy implemented |
 | Secrets & connectors (Replit) | 4 | Planned |
 | AI providers, model choice, budgets (both) | 4 | Planned |
 | Security scan before publish (Lovable) | 4 | Planned |

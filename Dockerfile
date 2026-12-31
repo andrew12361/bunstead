@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# Bunstead Stage 1 image: one container containing
+# Bunstead image (Stage 3 runtime): one container containing
 #   - the Elixir/Phoenix control-plane release (apps/control)
 #   - the Bun runtime plus the app SDK, runner, and hello-dashboard example
 #     (packages/*, examples/*) under /opt/bunstead
@@ -99,6 +99,10 @@ ENV LANG=en_US.UTF-8 \
     DATABASE_PATH=/data/control/bunstead.db \
     BUNSTEAD_DATA_DIR=/data \
     BUNSTEAD_HOME=/opt/bunstead \
+    BUNSTEAD_TEMPLATE_DIR=/opt/bunstead/examples/hello-dashboard \
+    BUNSTEAD_RUNNER_PATH=/opt/bunstead/packages/runner/dist/cli.js \
+    BUNSTEAD_SDK_DIR=/opt/bunstead/packages/app-sdk \
+    BUNSTEAD_BUN_PATH=/usr/local/bin/bun \
     HOME=/data
 
 # Default non-root runtime identity. The entrypoint starts as root only to
