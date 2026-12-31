@@ -92,3 +92,21 @@ if (process.env.NODE_ENV === "development") {
   })
 }
 
+
+// Stage 4: poll builder run status; reload when it finishes.
+const builderPanel = document.getElementById("builder-panel")
+if (builderPanel?.dataset.builderActive === "true") {
+  const url = builderPanel.dataset.builderStatusUrl
+  const timer = setInterval(async () => {
+    try {
+      const res = await fetch(url, {headers: {accept: "application/json"}})
+      const data = await res.json()
+      if (!["queued", "running"].includes(data.status)) {
+        clearInterval(timer)
+        window.location.reload()
+      }
+    } catch { /* keep polling */ }
+  }, 3000)
+}
+const chatBox = document.getElementById("builder-messages")
+if (chatBox) chatBox.scrollTop = chatBox.scrollHeight

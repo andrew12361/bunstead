@@ -47,7 +47,7 @@ defmodule BunsteadWeb.Layouts do
         >
           <.icon name="hero-squares-2x2" class="size-6" />
         </a>
-        <span class="bs-rail-off" title="Templates — Stage 4">
+        <span class="bs-rail-off" title="Templates — planned">
           <.icon name="hero-rectangle-group" class="size-6" />
         </span>
         <a
@@ -74,9 +74,9 @@ defmodule BunsteadWeb.Layouts do
         </div>
         <input
           class="bs-search"
-          placeholder="Search — Stage 4"
+          placeholder="Search — planned"
           disabled
-          title="Search arrives in Stage 4"
+          title="Search is planned"
         />
         <nav>
           <.nav_item href="/" icon="hero-home" label="Home" active={@active == "home"} />
@@ -86,7 +86,7 @@ defmodule BunsteadWeb.Layouts do
             label="Projects"
             active={@active == "projects"}
           />
-          <.nav_item icon="hero-rectangle-group" label="Templates" stage="Stage 4" />
+          <.nav_item icon="hero-rectangle-group" label="Templates" stage="Planned" />
           <.nav_item icon="hero-clock" label="Activity" stage="Stage 5" />
           <.nav_item icon="hero-calendar-days" label="Schedules" stage="Stage 5" />
           <%= if @current_user && @current_user.role == :admin do %>
@@ -128,7 +128,7 @@ defmodule BunsteadWeb.Layouts do
             <span class="bs-dot inline-block mr-2" style="background: var(--bs-green)"></span>Server healthy
           </p>
           <p class="text-sm mt-1" style="color: var(--bs-muted)">
-            {app_count(@spaces)} apps · Stage 2 shell
+            {app_count(@spaces)} apps · Stage 4 builder
           </p>
         </div>
 

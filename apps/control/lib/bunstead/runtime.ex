@@ -41,6 +41,53 @@ defmodule Bunstead.Runtime do
     end
   end
 
+  @doc """
+  Stage 4: create a version from generated files over the current
+  version (or template). Deploys on success unless deploy: false
+  (confirm-before-deploy), leaving a ready version.
+  """
+  def create_generated_version(app, files, opts \\ []) do
+    base_version = current_version(app)
+
+    base_source =
+      if base_version,
+        do: Paths.source_dir(app.id, base_version.version),
+        else: Paths.template_dir()
+
+    next =
+      (Repo.one(from v in AppVersion, where: v.app_id == ^app.id, select: max(v.version)) || 0) +
+        1
+
+    {:ok, version} =
+      %AppVersion{app_id: app.id}
+      |> AppVersion.changeset(%{version: next, status: :building})
+      |> Repo.insert()
+
+    manifest = %{"builder_run_id" => opts[:builder_run_id], "summary" => opts[:summary]}
+
+    case Builder.build_from_files(app, version, base_source, files, manifest) do
+      {:ok, attrs} ->
+        {:ok, version} =
+          version
+          |> AppVersion.changeset(Map.merge(attrs, %{status: :ready}))
+          |> Repo.update()
+
+        if Keyword.get(opts, :deploy, true) do
+          deploy_version(app, version)
+        else
+          {:ok, app, version}
+        end
+
+      {:error, message, log} ->
+        {:ok, version} =
+          version
+          |> AppVersion.changeset(%{status: :failed, error: message, build_log: log})
+          |> Repo.update()
+
+        {:error, version}
+    end
+  end
+
   @doc "Point the app at a ready/deployed version (deploy or rollback) and restart its worker."
   def deploy_version(app, %AppVersion{status: status} = version)
       when status in [:ready, :deployed] do

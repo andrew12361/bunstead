@@ -1,6 +1,6 @@
 # Bunstead architecture
 
-This document describes the chosen architecture and the planned design. Stage 2 implements accounts/sessions/spaces/registry; Stage 3 implements the Bun runtime (versions, template build/deploy, worker supervision, gateway) locally awaiting its gate; components marked **planned** do not exist yet. See [roadmap.md](roadmap.md) for sequencing and [ADR 0001](decisions/0001-elixir-control-plane-bun-apps.md) for the decision record.
+This document describes the chosen architecture and the planned design. Stage 2 implements accounts/sessions/spaces/registry; Stage 3 implements the Bun runtime and Stage 4 the AI builder, both locally awaiting their gates; components marked **planned** do not exist yet. See [roadmap.md](roadmap.md) for sequencing and [ADR 0001](decisions/0001-elixir-control-plane-bun-apps.md) for the decision record.
 
 ## Overview
 
@@ -8,8 +8,8 @@ This document describes the chosen architecture and the planned design. Stage 2 
 ┌──────────────────────────── one container image ────────────────────────────┐
 │                                                                             │
 │  Elixir / Phoenix control plane                                             │
-│  ├── Web UI: auth, spaces, app registry [implemented]; chat [planned]      │
-│  ├── AI builder orchestration                                [planned]      │
+│  ├── Web UI: auth, spaces, app registry, builder chat [implemented]      │
+│  ├── AI builder orchestration                            [implemented]      │
 │  ├── App registry + versions/deployments [implemented]      │
 │  ├── Scheduler + job workers (Oban target)                   [planned]      │
 │  └── Action gateway: authn/authz, dispatch                    [implemented]      │
@@ -41,7 +41,7 @@ Responsibilities, in stage order:
 1. **Stage 1:** boot, placeholder page, health endpoint.
 2. **Stage 2 (implemented):** user accounts, sessions, spaces, first-run setup, app registry metadata.
 3. **Stage 3 (implemented):** action gateway, Bun worker supervision (on-demand start, health check, capped-backoff restart, 15-minute idle stop), immutable versions under `$BUNSTEAD_DATA_DIR/apps/<app-id>/versions/<n>/{source,dist}` with `app.db` outside versions, template build/deploy/rollback, read-only Code/Data tabs, worker Logs tab.
-4. **Stage 4:** AI builder orchestration (provider calls, build pipeline, validation loop).
+4. **Stage 4 (implemented):** AI builder orchestration — provider abstraction (Anthropic, OpenAI, OpenAI-compatible/local), encrypted provider key, budget/usage tracking, Plan/Build/Chat runs, structured file-operation validation, repair loop, diffs, audit entries.
 5. **Stage 5:** scheduler and job execution.
 6. **Stage 6:** backup/restore tooling, metrics, audit log surfaces.
 
@@ -152,10 +152,13 @@ Schedules are first-class control-plane records, not cron entries inside apps:
 
 The builder talks to model providers through a single internal behaviour (Elixir) so providers are interchangeable:
 
-- **Providers (planned order):** one hosted provider first, then an OpenAI-compatible endpoint option (covers many hosted and local servers), then local models via Ollama-compatible APIs if quality suffices for code generation.
-- **Configuration:** provider, model, and API key are instance-level settings set by the admin; keys are stored encrypted under `/data/secrets` or supplied via environment variables, and are never exposed to generated apps.
-- **Builder contract:** the model receives the app template, SDK documentation, current source (for edits), and the user's request; it returns structured file operations, not free-form shell commands. The platform applies operations to a staging version, builds, validates, and feeds errors back for a bounded number of repair attempts.
-- **Cost and safety controls:** per-build token/time budgets, model choice per task (generation vs. repair vs. chat), and full prompt/response logging available to the admin with secret redaction.
+Implemented in Stage 4:
+
+- **Providers:** Anthropic Messages API, OpenAI Chat Completions, and any OpenAI-compatible endpoint (custom base URL, including local models; key optional for keyless local endpoints). HTTP via OTP `:httpc` + Jason, TLS peer verification.
+- **Configuration:** provider/model/base URL/budget/confirm-toggle are admin settings; the API key is AES-256-GCM encrypted in the control DB with a key derived from `SECRET_KEY_BASE`, masked in the UI, and never exposed to generated apps or workers. `BUNSTEAD_AI_*` environment variables override settings.
+- **Builder contract:** the model receives the SDK contract system prompt, current source (truncated to a context budget), and the user's request; Build mode returns strict JSON `{summary, files: [{path, content}], notes}` — never shell commands. Validation enforces path allowlist (client/, server/, package.json, README.md, tsconfig.json), file count/size caps, dependency allowlist (react, react-dom, zod, @bunstead/app-sdk), and a forbidden-API scan (fs, child_process, process.env, eval). Files stage into a new immutable version over the current source; Bun builds; failures feed back for up to 2 repair attempts; success deploys (or awaits confirmation if the admin enabled confirm-before-deploy).
+- **Runs:** async under a Task supervisor, one active run per app (partial unique index), per-run timeout, status polling endpoint, per-run diff (summary + capped unified diff), token/cost-estimate recording, monthly budget cap pre-check, audit entries, secret redaction in messages/errors/logs.
+- **Modes:** Plan returns a plan with no file changes (approve → Build), Chat answers with app context and no changes, Build generates.
 - **No provider lock-in in app code:** generated apps contain no provider SDKs or keys. If an app needs AI at runtime, that goes through a gateway-mediated capability with explicit grants (planned, post-Stage 4).
 
 ## Observability

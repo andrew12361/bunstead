@@ -25,21 +25,31 @@ defmodule Bunstead.Runtime.Worker do
 
   def via(app_id), do: {:via, Registry, {Bunstead.Runtime.Registry, app_id}}
 
-  def ensure_started(app, version) do
+  def ensure_started(app, version, retries \\ 2) do
     case Registry.lookup(Bunstead.Runtime.Registry, app.id) do
       [{pid, _}] ->
-        GenServer.call(pid, {:ensure_version, version})
+        GenServer.call(pid, {:ensure_version, version}, 30_000)
 
       [] ->
         case DynamicSupervisor.start_child(
                Bunstead.Runtime.WorkerSupervisor,
                {__MODULE__, %{app: app, version: version}}
              ) do
-          {:ok, pid} -> GenServer.call(pid, :await_ready, 30_000)
-          {:error, {:already_started, pid}} -> GenServer.call(pid, :await_ready, 30_000)
-          other -> other
+          {:ok, pid} ->
+            GenServer.call(pid, :await_ready, 30_000)
+
+          {:error, {:already_started, pid}} ->
+            GenServer.call(pid, {:ensure_version, version}, 30_000)
+
+          other ->
+            other
         end
     end
+  catch
+    # Worker died between registry lookup and call (e.g. restart race).
+    :exit, _ when retries > 0 ->
+      Process.sleep(50)
+      ensure_started(app, version, retries - 1)
   end
 
   def status(app_id) do

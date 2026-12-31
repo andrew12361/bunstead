@@ -4,7 +4,7 @@
 
 Bunstead is an early-stage, self-hosted AI app platform designed for Unraid and other home servers. The intended experience is simple: each user has a space, describes a dashboard or app in chat, and the platform builds, versions, runs, and schedules it.
 
-> **Status: Stage 3 implemented locally, awaiting gate.** Accounts, spaces, and the app registry work, and the Bun runtime now runs the bundled template end to end: immutable versions, build/deploy/rollback, supervised on-demand workers, an authenticated gateway with CSP, and Preview/Code/Data/Logs/Versions workspace tabs. AI generation (Stage 4) and scheduling (Stage 5) are planned, not current features. The published GHCR image may lag this repository until Stage 3 passes CI and publishes. See the [roadmap](docs/roadmap.md) for the stage gates.
+> **Status: Stage 4 implemented locally, awaiting gate.** Accounts, spaces, the Bun runtime (immutable versions, build/deploy/rollback, supervised workers, authenticated gateway), and now the AI builder: configure Anthropic, OpenAI, or an OpenAI-compatible/local model in Settings, then prompt from the home page or per-app Plan/Build/Chat. Scheduling (Stage 5) is planned, not a current feature. The published GHCR image may lag this repository until Stage 4 passes CI and publishes. See the [roadmap](docs/roadmap.md) for the stage gates.
 
 ## Chosen architecture
 
@@ -38,14 +38,14 @@ The browser never talks to a Bun worker directly, and scheduled jobs bypass the 
 Stage 1 proved the packaging path end to end, and Stage 2 adds the multi-user control-plane shell:
 
 - Phoenix application with first-run setup, invite-only login, spaces, app registry, admin people/invites, and a health endpoint.
-- Professional product shell ([design language](docs/design.md)): dark IDE-style layout, prompt-first home (creates draft projects until the Stage 4 builder), project grid, app workspace shell, and settings hub; future-stage surfaces are disabled and stage-labeled.
+- Professional product shell ([design language](docs/design.md)): dark IDE-style layout, prompt-first home (starts a Build run when a provider is configured), project grid, app workspace shell, and settings hub; future-stage surfaces are disabled and stage-labeled.
 - Standalone Bun app SDK (`packages/app-sdk`), runner (`packages/runner`), and example dashboard (`examples/hello-dashboard`) proving the action contract outside the gateway.
 - Dockerfile producing one image containing Phoenix and Bun.
 - GitHub Actions workflow that builds the image and publishes it to GHCR.
 - Unraid template referencing the GHCR image, one web port, and a persistent `/data` volume.
 - Product, architecture, security, design, and roadmap documentation (this repository's `docs/`).
 
-The AI builder, generated-app runtime, and scheduler arrive in later stages, each with a feedback gate before the next begins. The [roadmap](docs/roadmap.md) defines what "done" means at each gate so progress claims stay checkable.
+The scheduler arrives in Stage 5. Each stage ends at a feedback gate before the next begins. The [roadmap](docs/roadmap.md) defines what "done" means at each gate so progress claims stay checkable.
 
 ## Installation
 
@@ -53,7 +53,7 @@ On Unraid:
 
 1. Install from the Unraid template (or add a container manually) using the GHCR image.
 2. Map a persistent appdata directory to `/data`.
-3. Set the web port and required environment variables (for example, a secret key base; AI provider keys arrive with the builder stage).
+3. Set the web port and required environment variables (secret key base; AI provider keys are configured in Settings or via BUNSTEAD_AI_* env vars).
 4. Open the web UI and complete first-run setup to create the admin account and first space.
 
 The image is `ghcr.io/andrew12361/bunstead:latest`, with the Unraid template at `unraid/bunstead.xml`.

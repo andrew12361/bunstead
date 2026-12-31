@@ -1,6 +1,6 @@
 defmodule BunsteadWeb.AppController do
   use BunsteadWeb, :controller
-  alias Bunstead.{Registry, Runtime, Spaces}
+  alias Bunstead.{Builder, Registry, Runtime, Spaces}
 
   def index(conn, %{"space_id" => space_id}) do
     case Spaces.get_owned_space(conn.assigns.current_user, space_id) do
@@ -55,7 +55,12 @@ defmodule BunsteadWeb.AppController do
           files: Runtime.source_files(app, version),
           file: params["file"],
           file_content: file_content(app, version, params["file"]),
-          tables: Runtime.data_tables(app)
+          tables: Runtime.data_tables(app),
+          builder_messages: Builder.list_messages(app),
+          builder_runs: Builder.list_runs(app),
+          builder_run: Builder.latest_run(app),
+          ai_configured: Builder.configured?(),
+          ai_model: Builder.config().model
         )
     end
   end

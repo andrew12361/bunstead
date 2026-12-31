@@ -1,6 +1,6 @@
 defmodule BunsteadWeb.DashboardController do
   use BunsteadWeb, :controller
-  alias Bunstead.{Accounts, Registry, Settings, Spaces}
+  alias Bunstead.{Accounts, Builder, Registry, Settings, Spaces}
 
   def home(conn, _params) do
     user = conn.assigns.current_user
@@ -8,14 +8,15 @@ defmodule BunsteadWeb.DashboardController do
     render(conn, :home,
       spaces: Spaces.list_spaces(user),
       recent_apps: Registry.list_recent_apps(user, 9),
-      settings: Settings.get()
+      settings: Settings.get(),
+      ai_configured: Builder.configured?()
     )
   end
 
   @doc """
-  Prompt-first entry point. In Stage 2 this honestly creates a draft
-  project record carrying the prompt as its description; the AI builder
-  that turns the prompt into code arrives in Stage 4 (runtime Stage 3).
+  Prompt-first entry point (Stage 4): creates the project and, when an
+  AI provider is configured, immediately starts a Build run. Without a
+  provider it creates a draft and points at Settings — honestly.
   """
   def create_prompt(conn, %{"prompt" => params}) do
     user = conn.assigns.current_user
@@ -39,12 +40,24 @@ defmodule BunsteadWeb.DashboardController do
       true ->
         case create_draft(user, space, body) do
           {:ok, app} ->
+            flash =
+              case Builder.start_run(user, app, :build, body) do
+                {:ok, _run} ->
+                  {:info, "Project created — AI builder is building your app."}
+
+                {:error, :not_configured} ->
+                  {:info,
+                   "Draft project created. Configure an AI provider in Settings → AI providers to build it."}
+
+                {:error, :budget_exceeded} ->
+                  {:error, "Draft project created, but the monthly AI budget cap is reached."}
+
+                {:error, _} ->
+                  {:info, "Draft project created from your prompt."}
+              end
+
             conn
-            |> put_flash(
-              :info,
-              "Draft project created from your prompt. The AI builder arrives in Stage 4; " <>
-                "app runtime in Stage 3."
-            )
+            |> put_flash(elem(flash, 0), elem(flash, 1))
             |> redirect(to: ~p"/spaces/#{space.id}/apps/#{app.id}")
 
           {:error, _changeset} ->
@@ -77,6 +90,68 @@ defmodule BunsteadWeb.DashboardController do
     end
   end
 
+  def update_ai_settings(conn, %{"ai" => params}) do
+    if conn.assigns.current_user.role == :admin do
+      params =
+        Map.update(params, "ai_monthly_budget_cents", nil, fn usd ->
+          case Float.parse(to_string(usd)) do
+            {value, _} -> round(value * 100)
+            :error -> 0
+          end
+        end)
+
+      params =
+        Map.put(
+          params,
+          "ai_confirm_before_deploy",
+          params["ai_confirm_before_deploy"] in ["true", true]
+        )
+
+      case Settings.update_ai_settings(params) do
+        {:ok, _} ->
+          conn |> put_flash(:info, "AI provider settings saved.") |> redirect(to: "/settings#ai")
+
+        {:error, changeset} ->
+          conn
+          |> put_status(:unprocessable_entity)
+          |> render(:settings, settings_assigns(conn, changeset))
+      end
+    else
+      conn
+      |> put_flash(:error, "Only admins can change AI provider settings.")
+      |> redirect(to: "/settings")
+    end
+  end
+
+  def test_ai_connection(conn, _params) do
+    if conn.assigns.current_user.role == :admin do
+      cfg = Builder.config()
+
+      message =
+        cond do
+          not Builder.configured?() ->
+            {:error, "Configure a provider, model, and API key first."}
+
+          true ->
+            case Bunstead.AI.Provider.test_connection(cfg) do
+              :ok ->
+                {:info, "Connection OK — #{cfg.provider} / #{cfg.model} responded."}
+
+              {:error, error} ->
+                {:error, "Connection failed: " <> Bunstead.AI.Config.redact(error, cfg)}
+            end
+        end
+
+      conn
+      |> put_flash(elem(message, 0), elem(message, 1))
+      |> redirect(to: "/settings#ai")
+    else
+      conn
+      |> put_flash(:error, "Only admins can test the AI provider.")
+      |> redirect(to: "/settings")
+    end
+  end
+
   defp settings_assigns(conn, changeset) do
     admin? = conn.assigns.current_user.role == :admin
 
@@ -89,7 +164,11 @@ defmodule BunsteadWeb.DashboardController do
           do:
             Accounts.list_invites()
             |> Enum.count(&(Bunstead.Accounts.Invite.status(&1) == :pending))
-        )
+        ),
+      ai_config: Builder.config(),
+      ai_configured: Builder.configured?(),
+      ai_masked_key: Bunstead.AI.Config.masked_key(),
+      ai_usage: if(admin?, do: Builder.monthly_usage())
     ]
   end
 

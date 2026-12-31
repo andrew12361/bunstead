@@ -39,8 +39,8 @@ Scope:
 - Basic admin settings (instance name, registration closed by default).
 - Professional product shell per [design.md](design.md): OpenHands-style dark
   design language, icon rail + sidebar + topbar, split-screen auth,
-  prompt-first home (submitting creates a draft project until the Stage 4
-  builder exists), project grid, app workspace shell, settings hub.
+  prompt-first home (submitting created a draft project until the
+  Stage 4 builder; now it starts a Build run when a provider is configured), project grid, app workspace shell, settings hub.
   Future-stage surfaces render disabled with stage badges, never as
   working controls.
 
@@ -48,7 +48,7 @@ Exit criteria: two users with separate spaces cannot see each other's data; rest
 
 Feedback needed: account model (household invites vs. single admin), and whether spaces are per-user only or shareable later.
 
-## Stage 3 — Bun app runtime (implemented locally, awaiting gate)
+## Stage 3 — Bun app runtime (implemented)
 
 Goal: a hand-written template app runs end to end through the gateway. No AI yet.
 
@@ -68,26 +68,36 @@ Exit criteria: a sample dashboard (hand-written) is deployed, serves data from i
 
 Feedback needed: SDK shape, egress policy (no network by default vs. allowlist grants), and idle-worker behavior.
 
-## Stage 4 — AI builder
+## Stage 4 — AI builder (implemented locally, awaiting gate)
 
 Goal: prompt → working app, with versioning and repair.
 
 Scope:
 
-- AI provider abstraction with one hosted provider; admin-configured model and key.
-- Builder loop: structured file operations → staging version → build → validate (typecheck, contract checks, smoke actions, static checks) → bounded repair attempts → deploy.
-- Chat UI per space; edit-by-prompt on existing apps; visible diffs and version history.
-- Plan / Build / Chat modes (Lovable-style): plan approves before code
-  changes, chat answers without touching code.
-- Code tab: inspect (and hand-edit) generated source in the workspace.
-- Templates and import (start from a template, ZIP, or existing code).
-- Secrets/connectors: encrypted per-app secrets and external-service
-  connectors, granted explicitly per app.
-- Global search / command palette.
-- Token/time budgets per build; prompt/response logging with redaction.
-- Security scan of generated code before publish (quick scan on publish,
-  deep scan on demand).
-- Confirmation policy for deploys (decided at gate entry).
+Implemented:
+- AI provider abstraction: Anthropic Messages API, OpenAI Chat
+  Completions, and OpenAI-compatible endpoints incl. local models;
+  admin-configured provider/model/base URL, API key AES-GCM encrypted at
+  rest (key derived from SECRET_KEY_BASE), masked in UI, env overrides
+  (BUNSTEAD_AI_*), test-connection, monthly budget cap with usage/cost
+  tracking per run.
+- Builder loop: structured JSON file operations → strict validation
+  (path allowlist, size/count caps, dependency allowlist, forbidden-API
+  scan) → staging version over current source → Bun build → up to 2
+  repair attempts feeding errors back → deploy. Async runs, one per app,
+  status polling, per-run timeout, audit entries, secret redaction.
+- Chat UI per app with Plan / Build / Chat modes (Lovable-style): plan
+  approves before code changes, chat answers without touching code,
+  visible per-run diffs, version history with builder summaries.
+- Prompt-first home starts a Build run when a provider is configured;
+  without one it creates a draft and points at Settings.
+- Confirmation policy: auto-deploy by default with rollback available;
+  admin toggle for confirm-before-deploy.
+
+Still planned within/after Stage 4 (not implemented): hand-editing source
+in the Code tab, templates/ZIP import, per-app secrets/connectors,
+global search/command palette, security scan before publish, typecheck/
+smoke-action validation beyond the Bun build + static checks.
 
 Exit criteria: from a cold start, a user prompts for a non-trivial dashboard and gets a working deployed app; a follow-up prompt edits it; a deliberately broken generation fails validation without taking down the previous version; rollback works.
 
@@ -137,20 +147,20 @@ the surface exists in the UI, disabled and stage-labeled.
 
 | Feature (reference) | Bunstead stage | Status |
 | --- | --- | --- |
-| Prompt-first home with suggestion chips (Lovable) | 2 shell → 4 generation | In progress (draft projects) |
+| Prompt-first home with suggestion chips (Lovable) | 2 shell → 4 generation | Implemented (builds when provider configured) |
 | Project grid with status (Lovable/Replit) | 2 | In progress |
 | Workspaces/spaces + members, invite roles (both) | 2 | In progress |
 | Settings hub: general/people/providers/secrets/backups/security/system | 2 shell | In progress |
-| Live preview beside chat (Lovable) | 3 preview, 4 chat | Preview implemented; chat planned |
+| Live preview beside chat (Lovable) | 3 preview, 4 chat | Implemented |
 | Publish separate from preview (Lovable) | 3 | Implemented (deploy/publish versions) |
 | Data browser per app (Replit) | 3 | Implemented (read-only tables/rows) |
 | Logs/console per app (Replit/OpenHands) | 3 | Implemented (worker logs) |
-| Plan / Build / Chat modes (Lovable) | 4 | Planned |
-| Code editor / source inspection (both) | 3 read-only, 4 edit | Read-only implemented |
+| Plan / Build / Chat modes (Lovable) | 4 | Implemented |
+| Code editor / source inspection (both) | 3 read-only, 4 edit | Read-only implemented; edit planned |
 | Versions, checkpoints, rollback (both) | 3 deploy/rollback, 4 history UI | Implemented (versions tab) |
-| Templates / import code (both) | 3 bundled template, 4 import | Template deploy implemented |
-| Secrets & connectors (Replit) | 4 | Planned |
-| AI providers, model choice, budgets (both) | 4 | Planned |
+| Templates / import code (both) | 3 bundled template, 4 import | Template deploy implemented; import planned |
+| Secrets & connectors (Replit) | 4 | Planned (provider key encryption implemented) |
+| AI providers, model choice, budgets (both) | 4 | Implemented |
 | Security scan before publish (Lovable) | 4 | Planned |
 | Global search / command palette (both) | 4 | Planned |
 | Schedules + run history / activity (Bunstead core) | 5 | Planned |

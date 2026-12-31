@@ -61,6 +61,12 @@ defmodule BunsteadWeb.Router do
     resources "/spaces", SpaceController
     resources "/spaces/:space_id/apps", AppController
     post "/spaces/:space_id/apps/:id/deploy", AppController, :deploy
+    post "/spaces/:space_id/apps/:id/builder", BuilderController, :create
+    get "/spaces/:space_id/apps/:id/builder/status", BuilderController, :status
+    post "/spaces/:space_id/apps/:id/builder/:run_id/approve", BuilderController, :approve_plan
+    post "/spaces/:space_id/apps/:id/builder/:run_id/confirm", BuilderController, :confirm_deploy
+    post "/settings/ai", DashboardController, :update_ai_settings
+    post "/settings/ai/test", DashboardController, :test_ai_connection
     post "/spaces/:space_id/apps/:id/versions/:version_id/deploy", AppController, :deploy_version
   end
 

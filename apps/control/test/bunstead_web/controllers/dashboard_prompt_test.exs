@@ -15,10 +15,11 @@ defmodule BunsteadWeb.DashboardPromptTest do
     assert body =~ "What do you want to build?"
     assert body =~ "Your projects"
     assert body =~ "Templates"
-    assert body =~ "Stage 4"
+    assert body =~ "Planned"
     assert body =~ "Schedules"
     assert body =~ "Stage 5"
     assert body =~ "draft project"
+    assert body =~ "No AI provider configured"
   end
 
   test "prompt creates a draft project carrying the prompt", %{conn: conn} do
@@ -79,9 +80,8 @@ defmodule BunsteadWeb.DashboardPromptTest do
       |> html_response(200)
 
     assert body =~ "Preview"
-    assert body =~ "Plan"
     assert body =~ "Deploy template"
-    assert body =~ "Stage 4"
+    assert body =~ "No AI provider configured"
     assert body =~ "Stage 5"
   end
 end

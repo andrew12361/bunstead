@@ -52,8 +52,13 @@ defmodule BunsteadWeb.DashboardHTML do
           </span>
         </div>
         <p class="bs-hint mt-3">
-          Stage 2: submitting creates a draft project from your prompt.
-          AI generation arrives in Stage 4, app runtime in Stage 3.
+          <%= if @ai_configured do %>
+            Submitting creates the project and the AI builder builds it on Bun
+            with its own SQLite database. You can watch, edit by prompt, and roll back.
+          <% else %>
+            No AI provider configured yet — submitting creates a draft project.
+            An admin can configure one in <a href="/settings#ai" class="bs-link">Settings → AI providers</a>.
+          <% end %>
         </p>
       </form>
 
@@ -126,11 +131,15 @@ defmodule BunsteadWeb.DashboardHTML do
             <span class="bs-stage mt-4 inline-block">Admin only</span>
           </div>
         <% end %>
-        <div class="bs-card bs-off">
+        <a href="#ai" class="bs-card">
           <h2 class="text-xl font-bold">AI providers</h2>
           <p class="mt-1" style="color: var(--bs-muted)">Models, API keys, budgets, defaults</p>
-          <span class="bs-stage mt-4 inline-block">Stage 4</span>
-        </div>
+          <span class={"bs-pill mt-4 #{if @ai_configured, do: "bs-pill-deployed", else: "bs-pill-draft"}"}>
+            {if @ai_configured,
+              do: "#{@ai_config.provider} · #{@ai_config.model}",
+              else: "Not configured"}
+          </span>
+        </a>
         <div class="bs-card bs-off">
           <h2 class="text-xl font-bold">Secrets</h2>
           <p class="mt-1" style="color: var(--bs-muted)">Encrypted app secrets &amp; connectors</p>
@@ -158,6 +167,112 @@ defmodule BunsteadWeb.DashboardHTML do
           <a href="/health" class="bs-link text-sm mt-4 inline-block">Health endpoint →</a>
         </div>
       </div>
+
+      <section id="ai" class="bs-card mt-8 max-w-2xl">
+        <h2 class="text-xl font-bold">AI providers</h2>
+        <p class="mt-1 text-sm" style="color: var(--bs-muted)">
+          The builder uses this provider for Plan / Build / Chat. The API key is
+          stored encrypted and never shown again. Environment variables
+          (BUNSTEAD_AI_*) override these settings.
+        </p>
+        <%= if @current_user.role == :admin do %>
+          <p :if={@ai_usage} class="mt-4 text-sm">
+            This month: {@ai_usage.runs} runs · {@ai_usage.input_tokens + @ai_usage.output_tokens} tokens · est. {Bunstead.AI.Provider.format_usd(
+              @ai_usage.cost_microusd
+            )} of {Bunstead.AI.Provider.format_usd(@ai_config.monthly_budget_cents * 10_000)} budget
+          </p>
+          <form action="/settings/ai" method="post" id="ai-settings-form" class="mt-5">
+            <.csrf_input />
+            <div class="bs-field">
+              <label class="bs-label" for="ai-provider">Provider</label>
+              <select id="ai-provider" class="bs-select" name="ai[ai_provider]">
+                <option value="anthropic" selected={@ai_config.provider == "anthropic"}>
+                  Anthropic
+                </option>
+                <option value="openai" selected={@ai_config.provider == "openai"}>OpenAI</option>
+                <option
+                  value="openai_compatible"
+                  selected={@ai_config.provider == "openai_compatible"}
+                >
+                  OpenAI-compatible (incl. local models)
+                </option>
+              </select>
+            </div>
+            <div class="bs-field">
+              <label class="bs-label" for="ai-model">Model</label>
+              <input
+                id="ai-model"
+                class="bs-input"
+                name="ai[ai_model]"
+                value={@ai_config.model}
+                placeholder="claude-sonnet-4-5"
+              />
+            </div>
+            <div class="bs-field">
+              <label class="bs-label" for="ai-base-url">Base URL (optional)</label>
+              <input
+                id="ai-base-url"
+                class="bs-input"
+                name="ai[ai_base_url]"
+                value={@ai_config.base_url}
+                placeholder="http://localhost:11434/v1 for a local model"
+              />
+            </div>
+            <div class="bs-field">
+              <label class="bs-label" for="ai-api-key">API key</label>
+              <input
+                id="ai-api-key"
+                class="bs-input"
+                type="password"
+                name="ai[api_key]"
+                placeholder={
+                  if @ai_masked_key,
+                    do: "Saved #{@ai_masked_key} — leave blank to keep",
+                    else: "Paste API key"
+                }
+                autocomplete="off"
+              />
+              <label class="bs-hint">
+                <input type="checkbox" name="ai[clear_api_key]" value="true" /> Clear saved key
+              </label>
+            </div>
+            <div class="bs-field">
+              <label class="bs-label" for="ai-budget">Monthly budget cap (USD, 0 = no cap)</label>
+              <input
+                id="ai-budget"
+                class="bs-input"
+                type="number"
+                step="0.01"
+                min="0"
+                name="ai[ai_monthly_budget_cents]"
+                value={@ai_config.monthly_budget_cents / 100}
+              />
+            </div>
+            <div class="bs-field">
+              <label>
+                <input
+                  type="checkbox"
+                  name="ai[ai_confirm_before_deploy]"
+                  value="true"
+                  checked={@ai_config.confirm_before_deploy}
+                /> Confirm before deploying builder versions
+                <span style="color: var(--bs-muted)">(default: auto-deploy, rollback available)</span>
+              </label>
+            </div>
+            <button class="bs-btn bs-btn-primary">Save AI settings</button>
+          </form>
+          <form action="/settings/ai/test" method="post" class="mt-3">
+            <.csrf_input />
+            <button class="bs-btn">Test connection</button>
+          </form>
+        <% else %>
+          <p class="mt-4" style="color: var(--bs-muted)">
+            {if @ai_configured,
+              do: "Configured: #{@ai_config.provider} · #{@ai_config.model}",
+              else: "Not configured yet — ask an admin."}
+          </p>
+        <% end %>
+      </section>
 
       <section id="general" class="bs-card mt-8 max-w-2xl">
         <h2 class="text-xl font-bold">General</h2>

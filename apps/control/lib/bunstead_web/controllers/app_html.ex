@@ -22,7 +22,7 @@ defmodule BunsteadWeb.AppHTML do
     """
   end
 
-  @doc "App workspace: real Preview/Code/Data/Logs/Versions (Stage 3); chat Stage 4, schedules Stage 5."
+  @doc "App workspace: Preview/Code/Data/Logs/Versions + AI builder chat (Stage 4); schedules Stage 5."
   def show(assigns) do
     ~H"""
     <Layouts.app
@@ -52,45 +52,123 @@ defmodule BunsteadWeb.AppHTML do
       </div>
 
       <div class="mt-6 grid gap-6 xl:grid-cols-[380px_minmax(0,1fr)]">
-        <section class="bs-card">
-          <div class="flex gap-2">
-            <button class="bs-mode" disabled title="Plan mode arrives in Stage 4">Plan</button>
-            <button class="bs-mode bs-on" disabled title="Build mode arrives in Stage 4">Build</button>
-            <button class="bs-mode" disabled title="Chat mode arrives in Stage 4">Chat</button>
-            <span class="bs-stage self-center">Stage 4</span>
+        <section
+          class="bs-card"
+          id="builder-panel"
+          data-builder-status-url={~p"/spaces/#{@space.id}/apps/#{@app.id}/builder/status"}
+          data-builder-active={@builder_run && @builder_run.status in [:queued, :running]}
+        >
+          <div class="flex items-center gap-2 text-sm">
+            <.status_pill status={@app.status} />
+            <span :if={@worker_status == :running} class="bs-pill bs-pill-deployed">Running</span>
+            <span style="color: var(--bs-muted)">
+              {if @version, do: "v#{@version.version}", else: "Not deployed"}
+              {if @ai_configured, do: " · #{@ai_model}", else: ""}
+            </span>
           </div>
-          <div class="mt-6 space-y-5 text-[15px]">
-            <div>
-              <p class="font-bold" style="color: var(--bs-muted)">Project</p>
-              <p class="mt-1 flex items-center gap-2">
-                <.status_pill status={@app.status} />
-                <span :if={@worker_status == :running} class="bs-pill bs-pill-deployed">Running</span>
-                <span style="color: var(--bs-muted)">
-                  {if @version,
-                    do: "v#{@version.version} · worker #{@worker_status}",
-                    else: "Not deployed"}
-                </span>
-              </p>
-            </div>
-            <div :if={@app.description}>
-              <p class="font-bold" style="color: var(--bs-muted)">Prompt / description</p>
-              <p class="mt-1">{@app.description}</p>
-            </div>
-            <p style="color: var(--bs-muted)">
-              Stage 3 runtime: template app on Bun with its own SQLite database.
-              Prompt-to-app generation arrives in Stage 4.
+
+          <div class="bs-chat mt-5" id="builder-messages">
+            <p :if={@builder_messages == []} style="color: var(--bs-muted)" class="text-[15px]">
+              Describe the app you want, ask for a plan first, or chat about it.
+              Build generates code, builds it on Bun, and deploys a new version
+              you can roll back.
             </p>
-          </div>
-          <div
-            class="mt-8 rounded-2xl p-4"
-            style="background: var(--bs-panel-2);border:1px solid var(--bs-line)"
-          >
-            <p style="color: var(--bs-muted)">Ask for a change…</p>
-            <div class="mt-4 flex items-center justify-between">
-              <span class="bs-stage">AI builder · Stage 4</span>
-              <button class="bs-btn bs-btn-primary bs-btn-sm" disabled>Send</button>
+            <div
+              :for={message <- @builder_messages}
+              class={"bs-msg bs-msg-" <> to_string(message.role)}
+            >
+              <p class="bs-msg-meta">
+                {if message.role == :user, do: "You", else: "Bunstead"}
+                <span :if={message.mode}>· {message.mode}</span>
+              </p>
+              <p class="whitespace-pre-wrap">{message.content}</p>
+            </div>
+            <div :for={run <- @builder_runs} :if={run.diff} class="bs-msg">
+              <details>
+                <summary class="cursor-pointer text-sm font-semibold">
+                  Diff v{run.version_id && ""} — {run.diff_summary}
+                </summary>
+                <pre class="bs-log mt-2" style="white-space:pre-wrap;max-height:320px;overflow:auto">{run.diff}</pre>
+              </details>
             </div>
           </div>
+
+          <p
+            :if={@builder_run && @builder_run.status in [:queued, :running]}
+            class="mt-4 text-sm"
+            style="color: var(--bs-yellow)"
+            id="builder-running"
+          >
+            Builder is {@builder_run.status} ({@builder_run.mode})… this page refreshes when done.
+          </p>
+
+          <div
+            :if={@builder_run && @builder_run.mode == :plan && @builder_run.status == :succeeded}
+            class="mt-4"
+          >
+            <form
+              action={~p"/spaces/#{@space.id}/apps/#{@app.id}/builder/#{@builder_run.id}/approve"}
+              method="post"
+            >
+              <.csrf_input />
+              <button class="bs-btn bs-btn-primary bs-btn-sm">Approve plan &amp; build</button>
+            </form>
+          </div>
+          <div :if={@builder_run && @builder_run.status == :awaiting_confirmation} class="mt-4">
+            <form
+              action={~p"/spaces/#{@space.id}/apps/#{@app.id}/builder/#{@builder_run.id}/confirm"}
+              method="post"
+            >
+              <.csrf_input />
+              <button class="bs-btn bs-btn-primary bs-btn-sm">Confirm &amp; deploy built version</button>
+            </form>
+          </div>
+
+          <%= if @ai_configured do %>
+            <form
+              action={~p"/spaces/#{@space.id}/apps/#{@app.id}/builder"}
+              method="post"
+              class="mt-5"
+              id="builder-form"
+            >
+              <.csrf_input />
+              <div class="flex gap-2" role="radiogroup" aria-label="Builder mode">
+                <label class="bs-mode"><input type="radio" name="builder[mode]" value="plan" /> Plan</label>
+                <label class="bs-mode bs-on"><input
+                  type="radio"
+                  name="builder[mode]"
+                  value="build"
+                  checked
+                /> Build</label>
+                <label class="bs-mode"><input type="radio" name="builder[mode]" value="chat" /> Chat</label>
+              </div>
+              <textarea
+                class="bs-textarea mt-3"
+                name="builder[prompt]"
+                rows="3"
+                required
+                placeholder="Ask for a change…"
+              ></textarea>
+              <div class="mt-3 flex items-center justify-between">
+                <span class="text-xs" style="color: var(--bs-muted)">
+                  Plan = no code changes · Chat = answers only
+                </span>
+                <button class="bs-btn bs-btn-primary bs-btn-sm">Send</button>
+              </div>
+            </form>
+          <% else %>
+            <div
+              class="mt-5 rounded-2xl p-4"
+              style="background: var(--bs-panel-2);border:1px solid var(--bs-line)"
+            >
+              <p class="text-[15px]">No AI provider configured yet.</p>
+              <p class="text-sm mt-1" style="color: var(--bs-muted)">
+                An admin can add Anthropic, OpenAI, or a local OpenAI-compatible
+                model in Settings. The template runtime works without it.
+              </p>
+              <a href="/settings#ai" class="bs-btn bs-btn-primary bs-btn-sm mt-3">Configure AI provider</a>
+            </div>
+          <% end %>
         </section>
 
         <section>
@@ -166,6 +244,7 @@ defmodule BunsteadWeb.AppHTML do
                       </td>
                       <td style="color: var(--bs-muted)">
                         {v.checksum && String.slice(v.checksum, 0, 12)}
+                        <span :if={v.manifest["summary"]} class="block text-xs">{v.manifest["summary"]}</span>
                       </td>
                       <td>
                         <form

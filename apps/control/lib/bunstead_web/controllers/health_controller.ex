@@ -14,7 +14,7 @@ defmodule BunsteadWeb.HealthController do
           ok: true,
           service: "bunstead",
           version: version(),
-          stage: "stage-3-runtime",
+          stage: "stage-4-builder",
           database: "ok"
         })
 
@@ -25,7 +25,7 @@ defmodule BunsteadWeb.HealthController do
           ok: false,
           service: "bunstead",
           version: version(),
-          stage: "stage-3-runtime",
+          stage: "stage-4-builder",
           database: "unavailable"
         })
     end

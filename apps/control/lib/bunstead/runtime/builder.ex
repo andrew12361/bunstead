@@ -32,34 +32,85 @@ defmodule Bunstead.Runtime.Builder do
     end
   end
 
-  defp copy_template(source) do
-    template = Paths.template_dir()
+  @doc """
+  Stage 4: build a version from generated files over a base source tree
+  (current version source, or the template for a new app). Files were
+  already validated by Bunstead.Builder.GeneratedFiles; safe_join is
+  re-checked here as defense in depth.
+  """
+  def build_from_files(app, version, base_source, files, manifest_extra \\ %{}) do
+    source = Paths.source_dir(app.id, version.version)
+    dist = Paths.dist_dir(app.id, version.version)
 
-    if File.dir?(template) do
+    with :ok <- copy_tree(base_source, source),
+         :ok <- write_files(source, files),
+         {:ok, log} <- run_build(source, dist) do
+      {:ok,
+       %{
+         source_path: source,
+         checksum: checksum(source),
+         manifest:
+           Map.merge(
+             %{
+               "generated" => true,
+               "client" => "dist/client/index.html",
+               "server" => "dist/server/actions.js"
+             },
+             manifest_extra
+           ),
+         build_log: log
+       }}
+    else
+      {:error, message, log} -> {:error, message, log}
+      {:error, message} -> {:error, message, ""}
+    end
+  end
+
+  defp write_files(source, files) do
+    Enum.reduce_while(files, :ok, fn %{path: path, content: content}, :ok ->
+      case Paths.safe_join(source, path) do
+        nil ->
+          {:halt, {:error, "Unsafe generated path: #{path}"}}
+
+        target ->
+          File.mkdir_p!(Path.dirname(target))
+          File.write!(target, content)
+          {:cont, :ok}
+      end
+    end)
+  rescue
+    e -> {:error, "Writing generated files failed: #{Exception.message(e)}"}
+  end
+
+  defp copy_template(source), do: copy_tree(Paths.template_dir(), source)
+
+  defp copy_tree(from, source) do
+    if File.dir?(from) do
       File.rm_rf!(source)
       File.mkdir_p!(source)
 
-      template
+      from
       |> File.ls!()
       |> Enum.reject(&(&1 in @exclude))
       |> Enum.each(fn entry ->
-        File.cp_r!(Path.join(template, entry), Path.join(source, entry))
+        File.cp_r!(Path.join(from, entry), Path.join(source, entry))
       end)
 
       # Share the template's installed dependencies (react/zod/SDK) via a
       # symlink instead of copying node_modules into every version.
-      template_modules = Path.join(template, "node_modules")
+      template_modules = Path.join(Paths.template_dir(), "node_modules")
 
-      if File.dir?(template_modules) do
+      if File.dir?(template_modules) and
+           not File.exists?(Path.join(source, "node_modules")) do
         File.ln_s!(template_modules, Path.join(source, "node_modules"))
       end
 
       :ok
     else
-      {:error, "Template not found at #{template}"}
+      {:error, "Base source not found at #{from}"}
     end
   rescue
-    e -> {:error, "Template copy failed: #{Exception.message(e)}"}
+    e -> {:error, "Source copy failed: #{Exception.message(e)}"}
   end
 
   defp run_build(source, dist) do
