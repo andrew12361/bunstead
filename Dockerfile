@@ -1,0 +1,135 @@
+# syntax=docker/dockerfile:1
+#
+# Bunstead Stage 1 image: one container containing
+#   - the Elixir/Phoenix control-plane release (apps/control)
+#   - the Bun runtime plus the app SDK, runner, and hello-dashboard example
+#     (packages/*, examples/*) under /opt/bunstead
+# Persistent state lives under /data (mount Unraid appdata there).
+#
+# Toolchain pins:
+#   Elixir 1.20.5, Bun 1.4.4.
+#   OTP: local development uses 29.2.1, but no hexpm/elixir image tag for
+#   OTP 29.2.1 was verified when this file was written; the nearest verified
+#   published tag is OTP 29.1.3 on Debian trixie. Override OTP_VERSION /
+#   DEBIAN_VERSION once a 29.2.1 tag is confirmed on Docker Hub:
+#     docker build --build-arg OTP_VERSION=29.2.1 \
+#                  --build-arg DEBIAN_VERSION=trixie-<date>-slim .
+ARG ELIXIR_VERSION=1.20.5
+ARG OTP_VERSION=29.1.3
+ARG DEBIAN_VERSION=trixie-20261123-slim
+ARG BUN_VERSION=1.4.4
+ARG BUILDER_IMAGE="docker.io/hexpm/elixir:${ELIXIR_VERSION}-erlang-${OTP_VERSION}-debian-${DEBIAN_VERSION}"
+ARG BUN_IMAGE="docker.io/oven/bun:${BUN_VERSION}-slim"
+ARG RUNNER_IMAGE="docker.io/debian:${DEBIAN_VERSION}"
+
+# ---------------------------------------------------------------------------
+# Stage 1: build the Bun packages (SDK, runner, example dashboard)
+# ---------------------------------------------------------------------------
+FROM ${BUN_IMAGE} AS bun-builder
+WORKDIR /build
+
+# Copy the whole TS tree so the relative file: dependencies between
+# packages/app-sdk, packages/runner, and examples/hello-dashboard resolve.
+COPY packages ./packages
+COPY examples ./examples
+
+# Install and build each package. node_modules is kept: the runner and
+# example bundles treat zod as external, so it must ship in the image.
+RUN set -eux; \
+    for dir in packages/app-sdk packages/runner examples/hello-dashboard; do \
+      cd "/build/${dir}"; \
+      bun install --frozen-lockfile; \
+      bun run build; \
+    done; \
+    bun --version
+
+# ---------------------------------------------------------------------------
+# Stage 2: build the Phoenix release
+# ---------------------------------------------------------------------------
+FROM ${BUILDER_IMAGE} AS elixir-builder
+
+# git: heroicons/daisyui are GitHub deps. build-essential: ecto_sqlite3's
+# exqlite NIF compiles C code.
+RUN apt-get update -y \
+ && apt-get install -y --no-install-recommends build-essential git ca-certificates \
+ && apt-get clean \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app/control
+RUN mix local.hex --force && mix local.rebar --force
+
+ENV MIX_ENV=prod
+
+# Fetch and compile dependencies first for layer caching.
+COPY apps/control/mix.exs apps/control/mix.lock ./
+RUN mix deps.get --only prod
+RUN mkdir -p config
+COPY apps/control/config/config.exs apps/control/config/prod.exs config/
+RUN mix deps.compile
+
+COPY apps/control/priv priv
+COPY apps/control/lib lib
+COPY apps/control/assets assets
+
+# Compile, build+digest assets, then assemble the release.
+RUN mix compile
+RUN mix assets.deploy
+COPY apps/control/config/runtime.exs config/
+RUN mix release
+
+# ---------------------------------------------------------------------------
+# Stage 3: runtime
+# ---------------------------------------------------------------------------
+FROM ${RUNNER_IMAGE} AS runtime
+
+RUN apt-get update -y \
+ && apt-get install -y --no-install-recommends \
+      libstdc++6 openssl libncurses6 locales ca-certificates \
+ && apt-get clean \
+ && rm -rf /var/lib/apt/lists/* \
+ && sed -i '/en_US.UTF-8/s/^# //g' /etc/locale.gen \
+ && locale-gen
+
+ENV LANG=en_US.UTF-8 \
+    LANGUAGE=en_US:en \
+    LC_ALL=en_US.UTF-8 \
+    MIX_ENV=prod \
+    PHX_SERVER=true \
+    PORT=4000 \
+    DATABASE_PATH=/data/control/bunstead.db \
+    BUNSTEAD_DATA_DIR=/data \
+    BUNSTEAD_HOME=/opt/bunstead \
+    HOME=/data
+
+# Non-root runtime user. On Unraid, make sure the appdata directory mapped
+# to /data is writable by uid/gid 1000 (or adjust ownership on the host).
+RUN groupadd --gid 1000 bunstead \
+ && useradd --uid 1000 --gid bunstead --home-dir /data --shell /usr/sbin/nologin bunstead \
+ && mkdir -p /data /app \
+ && chown bunstead:bunstead /data /app
+
+WORKDIR /app
+
+# Phoenix release.
+COPY --from=elixir-builder --chown=bunstead:bunstead \
+     /app/control/_build/prod/rel/bunstead ./
+
+# Bun runtime binary (glibc build; matches the Debian trixie base).
+COPY --from=bun-builder /usr/local/bin/bun /usr/local/bin/bun
+
+# SDK, runner, and example app (source + node_modules + dist), preserving
+# the relative layout their file: dependencies expect.
+COPY --from=bun-builder --chown=bunstead:bunstead /build/packages /opt/bunstead/packages
+COPY --from=bun-builder --chown=bunstead:bunstead /build/examples /opt/bunstead/examples
+
+USER bunstead
+
+EXPOSE 4000
+VOLUME ["/data"]
+
+# /health is served by the Phoenix control plane. Bun's fetch avoids
+# shipping curl/wget just for the healthcheck.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+  CMD bun -e "const r = await fetch('http://127.0.0.1:' + (process.env.PORT || 4000) + '/health'); process.exit(r.ok ? 0 : 1)"
+
+CMD ["/bin/sh", "-c", "mkdir -p /data/control /data/spaces /data/apps && exec /app/bin/bunstead start"]

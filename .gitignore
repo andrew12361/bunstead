@@ -1,0 +1,49 @@
+# --- Elixir / Phoenix ---
+/_build/
+/deps/
+/doc/
+/.fetch
+erl_crash.dump
+*.ez
+*.beam
+/config/*.secret.exs
+.elixir_ls/
+.lexical/
+
+# Phoenix assets (built output; sources live in assets/)
+/priv/static/assets/
+/priv/static/cache_manifest.json
+
+# --- Bun / Node / TypeScript ---
+node_modules/
+.bun/
+dist/
+*.tsbuildinfo
+.npmrc.local
+
+# --- Databases & runtime data ---
+# Bunstead keeps all state under /data at runtime; never commit it.
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+/data/
+
+# --- Docker ---
+.dockerignore.local
+docker-compose.override.yml
+
+# --- Environment & secrets ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- Editors / OS ---
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*~

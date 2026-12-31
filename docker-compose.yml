@@ -1,0 +1,35 @@
+# Bunstead — local / home-server compose file.
+# Copy .env.example to .env and set SECRET_KEY_BASE before first run.
+services:
+  bunstead:
+    image: ghcr.io/andrew12361/bunstead:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: bunstead
+    restart: unless-stopped
+    ports:
+      - "${PORT:-4000}:4000"
+    environment:
+      PHX_SERVER: "true"
+      PORT: "4000"
+      PHX_HOST: "${PHX_HOST:-localhost}"
+      SECRET_KEY_BASE: "${SECRET_KEY_BASE:?set SECRET_KEY_BASE in .env (see .env.example)}"
+      DATABASE_PATH: /data/control/bunstead.db
+      BUNSTEAD_DATA_DIR: /data
+    volumes:
+      # All persistent state: control-plane SQLite DB, spaces, generated
+      # apps and their per-app databases. Back this directory up.
+      - ./data:/data
+    healthcheck:
+      test:
+        - CMD
+        - bun
+        - -e
+        - "const r = await fetch('http://127.0.0.1:4000/health'); process.exit(r.ok ? 0 : 1)"
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+      retries: 3
+    # No Docker socket, no privileged mode: generated Bun apps run as
+    # supervised processes inside this container.

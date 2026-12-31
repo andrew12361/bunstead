@@ -1,0 +1,38 @@
+# VCS and editor noise
+.git
+.github
+.vscode
+.idea
+*.swp
+.DS_Store
+
+# Local env / secrets — never bake into the image
+.env
+.env.*
+!.env.example
+
+# Elixir build artifacts (rebuilt inside the image)
+apps/control/_build
+apps/control/deps
+apps/control/priv/static/assets
+apps/control/*.db
+apps/control/*.db-shm
+apps/control/*.db-wal
+*.db
+*.db-shm
+*.db-wal
+erl_crash.dump
+
+# Bun/Node artifacts (reinstalled inside the image)
+**/node_modules
+**/dist
+.bun
+
+# Runtime data and docs not needed in the image
+data
+docs
+unraid
+README.md
+LICENSE
+Makefile
+docker-compose.yml
