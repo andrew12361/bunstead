@@ -1,9 +1,9 @@
-defmodule Bunstead.MixProject do
+defmodule Spacestead.MixProject do
   use Mix.Project
 
   def project do
     [
-      app: :bunstead,
+      app: :spacestead,
       version: "0.1.0",
       elixir: "~> 1.17",
       elixirc_paths: elixirc_paths(Mix.env()),
@@ -20,7 +20,7 @@ defmodule Bunstead.MixProject do
   # Type `mix help compile.app` for more information.
   def application do
     [
-      mod: {Bunstead.Application, []},
+      mod: {Spacestead.Application, []},
       extra_applications: [:logger, :runtime_tools, :inets, :ssl, :crypto]
     ]
   end
@@ -87,10 +87,10 @@ defmodule Bunstead.MixProject do
       "ecto.reset": ["ecto.drop", "ecto.setup"],
       test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"],
       "assets.setup": ["tailwind.install --if-missing", "esbuild.install --if-missing"],
-      "assets.build": ["compile", "tailwind bunstead", "esbuild bunstead"],
+      "assets.build": ["compile", "tailwind spacestead", "esbuild spacestead"],
       "assets.deploy": [
-        "tailwind bunstead --minify",
-        "esbuild bunstead --minify",
+        "tailwind spacestead --minify",
+        "esbuild spacestead --minify",
         "phx.digest"
       ],
       precommit: ["compile --warnings-as-errors", "deps.unlock --unused", "format", "test"]

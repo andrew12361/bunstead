@@ -5,7 +5,7 @@
 
 ## Context
 
-Bunstead is a self-hosted platform for Unraid/home servers where each user has a space and prompts AI to create and edit dashboards/apps, modeled on Muse spaces. It needs:
+Spacestead is a self-hosted platform for Unraid/home servers where each user has a space and prompts AI to create and edit dashboards/apps, modeled on Muse spaces. It needs:
 
 - a trustworthy platform layer: accounts, spaces, authorization, AI builder orchestration, versioning/deployments, and Muse-style scheduling;
 - a generated-app layer that AI models can produce reliably and that starts fast for short-lived action invocations;
@@ -17,7 +17,7 @@ An earlier direction — everything, including generated dashboards, built on El
 ## Decision
 
 1. **Elixir/Phoenix control plane.** Users, spaces, authentication/authorization, AI builder orchestration, app registry with immutable versions and rollback, scheduler, and the action gateway are hand-written Elixir. AI never generates control-plane code.
-2. **Bun generated apps.** Each dashboard/app is a React + TypeScript frontend with TypeScript backend actions running on Bun and a per-app SQLite database, using a small Bunstead SDK (`defineAction`, Zod-validated contracts, injected `ctx.db()`). The browser calls Phoenix; Phoenix authorizes and forwards `{action, args}` JSON to the app's Bun worker. Scheduled jobs invoke actions through the same dispatch path. This is an API/RPC model, not SSR.
+2. **Bun generated apps.** Each dashboard/app is a React + TypeScript frontend with TypeScript backend actions running on Bun and a per-app SQLite database, using a small Spacestead SDK (`defineAction`, Zod-validated contracts, injected `ctx.db()`). The browser calls Phoenix; Phoenix authorizes and forwards `{action, args}` JSON to the app's Bun worker. Scheduled jobs invoke actions through the same dispatch path. This is an API/RPC model, not SSR.
 3. **One GHCR image initially.** The image contains the Phoenix release and the Bun binary; Elixir supervises Bun worker processes inside the container. GitHub Actions builds and publishes versioned images to GHCR. An Unraid template references the image with one port and a `/data` appdata volume.
 4. **No Docker socket.** The platform does not launch sibling containers, avoiding a host-privilege escalation path.
 
@@ -35,7 +35,7 @@ Negative / accepted risks:
 - **Process isolation is not a hard security boundary.** Inside one container, a deliberately malicious generated app may reach more than its own directory unless filesystem/egress controls hold. Mitigations are specified in [../security.md](../security.md); the product targets trusted household users, not public multi-tenancy. Per-app containers/microVMs remain a future option if direction changes.
 - **Two runtimes to maintain.** Elixir and Bun versions, dependencies, and security updates both land in one image; CI must test the combination.
 - **Scheduler engine is an open sub-decision.** Oban is the target for job execution, but its database requirements versus a SQLite control plane must be resolved before the scheduling stage (see [../architecture.md](../architecture.md#control-plane-database)). The scheduling model is designed to survive either choice.
-- **SDK is ours to build.** There is no compatible public SDK to reuse; the template, `defineAction`, typed client, and build conventions are Bunstead deliverables (Stage 3).
+- **SDK is ours to build.** There is no compatible public SDK to reuse; the template, `defineAction`, typed client, and build conventions are Spacestead deliverables (Stage 3).
 
 ## Alternatives considered
 

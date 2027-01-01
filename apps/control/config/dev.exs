@@ -1,8 +1,8 @@
 import Config
 
 # Configure your database
-config :bunstead, Bunstead.Repo,
-  database: Path.expand("../bunstead_dev.db", __DIR__),
+config :spacestead, Spacestead.Repo,
+  database: Path.expand("../spacestead_dev.db", __DIR__),
   pool_size: 5,
   stacktrace: true,
   show_sensitive_data_on_connection_error: true
@@ -13,7 +13,7 @@ config :bunstead, Bunstead.Repo,
 # The watchers configuration can be used to run external
 # watchers to your application. For example, we can use it
 # to bundle .js and .css sources.
-config :bunstead, BunsteadWeb.Endpoint,
+config :spacestead, SpacesteadWeb.Endpoint,
   # Binding to loopback ipv4 address prevents access from other machines.
   # Change to `ip: {0, 0, 0, 0}` to allow access from other machines.
   http: [ip: {127, 0, 0, 1}],
@@ -22,8 +22,8 @@ config :bunstead, BunsteadWeb.Endpoint,
   debug_errors: true,
   secret_key_base: "0TrwDlvLaO9/184DJ9c3W4E0ppnpYXt9niJ0cCdwiMJCfgeH3au3AQlJZNn36x9o",
   watchers: [
-    esbuild: {Esbuild, :install_and_run, [:bunstead, ~w(--sourcemap=inline --watch)]},
-    tailwind: {Tailwind, :install_and_run, [:bunstead, ~w(--watch)]}
+    esbuild: {Esbuild, :install_and_run, [:spacestead, ~w(--sourcemap=inline --watch)]},
+    tailwind: {Tailwind, :install_and_run, [:spacestead, ~w(--watch)]}
   ]
 
 # ## SSL Support
@@ -50,7 +50,7 @@ config :bunstead, BunsteadWeb.Endpoint,
 # different ports.
 
 # Enable dev routes for dashboard and mailbox
-config :bunstead, dev_routes: true
+config :spacestead, dev_routes: true
 
 # Do not include metadata nor timestamps in development logs
 config :logger, :default_formatter, format: "[$level] $message\n"

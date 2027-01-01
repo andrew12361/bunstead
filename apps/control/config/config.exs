@@ -7,22 +7,24 @@
 # General application configuration
 import Config
 
-config :bunstead,
-  ecto_repos: [Bunstead.Repo],
+config :spacestead,
+  ecto_repos: [Spacestead.Repo],
   generators: [timestamp_type: :utc_datetime, binary_id: true],
-  data_dir: System.get_env("BUNSTEAD_DATA_DIR", "/data"),
+  # SPACESTEAD_* is current; BUNSTEAD_* (pre-rename) remains accepted.
+  data_dir:
+    System.get_env("SPACESTEAD_DATA_DIR") || System.get_env("BUNSTEAD_DATA_DIR", "/data"),
   boot_backup: false,
   runtime: [idle_timeout_ms: 15 * 60 * 1000, build_timeout_ms: 120_000]
 
 # Configure the endpoint
-config :bunstead, BunsteadWeb.Endpoint,
+config :spacestead, SpacesteadWeb.Endpoint,
   url: [host: "localhost"],
   adapter: Bandit.PhoenixAdapter,
   render_errors: [
-    formats: [html: BunsteadWeb.ErrorHTML, json: BunsteadWeb.ErrorJSON],
+    formats: [html: SpacesteadWeb.ErrorHTML, json: SpacesteadWeb.ErrorJSON],
     layout: false
   ],
-  pubsub_server: Bunstead.PubSub,
+  pubsub_server: Spacestead.PubSub,
   live_view: [signing_salt: "xtp/gEan"]
 
 # Configure LiveView
@@ -33,7 +35,7 @@ config :phoenix_live_view,
 # Configure esbuild (the version is required)
 config :esbuild,
   version: "0.25.4",
-  bunstead: [
+  spacestead: [
     args:
       ~w(js/app.js --bundle --target=es2022 --outdir=../priv/static/assets/js --external:/fonts/* --external:/images/* --alias:@=.),
     cd: Path.expand("../assets", __DIR__),
@@ -43,7 +45,7 @@ config :esbuild,
 # Configure tailwind (the version is required)
 config :tailwind,
   version: "4.3.3",
-  bunstead: [
+  spacestead: [
     args: ~w(
       --input=assets/css/app.css
       --output=priv/static/assets/css/app.css

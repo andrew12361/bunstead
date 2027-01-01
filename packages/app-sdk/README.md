@@ -1,6 +1,6 @@
-# @bunstead/app-sdk
+# @spacestead/app-sdk
 
-The Stage 1 contract for Bunstead generated dashboards/apps, modeled on the
+The Stage 1 contract for Spacestead generated dashboards/apps, modeled on the
 Muse-space shape:
 
 - React + TypeScript frontend
@@ -10,7 +10,7 @@ Muse-space shape:
 - browser calls POST JSON `{ "action": "...", "args": { ... } }`
 
 ```ts
-import { defineAction, defineActions } from "@bunstead/app-sdk";
+import { defineAction, defineActions } from "@spacestead/app-sdk";
 import { z } from "zod";
 
 export const actions = defineActions({
@@ -27,11 +27,11 @@ export const actions = defineActions({
 });
 ```
 
-Browser code imports the typed client from `@bunstead/app-sdk/client` and
+Browser code imports the typed client from `@spacestead/app-sdk/client` and
 passes the server action map type only:
 
 ```ts
-import { createActionClient } from "@bunstead/app-sdk/client";
+import { createActionClient } from "@spacestead/app-sdk/client";
 import type { actions } from "../server/actions";
 
 const api = createActionClient<typeof actions>();

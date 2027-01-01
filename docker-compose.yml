@@ -1,12 +1,12 @@
-# Bunstead — local / home-server compose file.
+# Spacestead — local / home-server compose file.
 # Copy .env.example to .env and set SECRET_KEY_BASE before first run.
 services:
-  bunstead:
-    image: ghcr.io/andrew12361/bunstead:latest
+  spacestead:
+    image: ghcr.io/andrew12361/spacestead:latest
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: bunstead
+    container_name: spacestead
     restart: unless-stopped
     ports:
       - "${PORT:-4000}:4000"
@@ -15,8 +15,10 @@ services:
       PORT: "4000"
       PHX_HOST: "${PHX_HOST:-localhost}"
       SECRET_KEY_BASE: "${SECRET_KEY_BASE:?set SECRET_KEY_BASE in .env (see .env.example)}"
-      DATABASE_PATH: /data/control/bunstead.db
-      BUNSTEAD_DATA_DIR: /data
+      # DATABASE_PATH intentionally unset: an existing
+      # /data/control/bunstead.db (pre-rename) keeps being used;
+      # fresh installs create /data/control/spacestead.db.
+      SPACESTEAD_DATA_DIR: /data
       PUID: "${PUID:-1000}"
       PGID: "${PGID:-1000}"
     volumes:

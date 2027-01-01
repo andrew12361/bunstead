@@ -8,7 +8,7 @@ import {
   dispatchAction,
   isActionDefinition,
   type ActionMap,
-} from "@bunstead/app-sdk";
+} from "@spacestead/app-sdk";
 
 export interface RunnerOptions {
   actions: ActionMap;

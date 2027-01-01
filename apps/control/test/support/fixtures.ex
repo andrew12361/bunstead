@@ -1,5 +1,5 @@
-defmodule Bunstead.Fixtures do
-  alias Bunstead.Accounts
+defmodule Spacestead.Fixtures do
+  alias Spacestead.Accounts
 
   def admin_attrs(attrs \\ %{}) do
     Map.merge(

@@ -3,9 +3,9 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "@bunstead/runner",
+      "name": "@spacestead/runner",
       "dependencies": {
-        "@bunstead/app-sdk": "file:../app-sdk",
+        "@spacestead/app-sdk": "file:../app-sdk",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -15,7 +15,7 @@
     },
   },
   "packages": {
-    "@bunstead/app-sdk": ["@bunstead/app-sdk@file:../app-sdk", { "dependencies": { "zod": "^4.2.1" }, "devDependencies": { "@types/bun": "latest", "typescript": "^5.9.3" } }],
+    "@spacestead/app-sdk": ["@spacestead/app-sdk@file:../app-sdk", { "dependencies": { "zod": "^4.2.1" }, "devDependencies": { "@types/bun": "latest", "typescript": "^5.9.3" } }],
 
     "@types/bun": ["@types/bun@1.5.0", "", { "dependencies": { "bun-types": "1.5.0" } }, "sha512-0M9ZFP/obsQnRCvch2JAtu4i4NOCs3Joij6C/vIeAnAql2Af90NZbgrFIOY/5KCZPQ0ModYyEfF6iCD95zsawQ=="],
 

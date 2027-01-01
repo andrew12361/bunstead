@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
-import { dispatchAction } from "@bunstead/app-sdk";
+import { dispatchAction } from "@spacestead/app-sdk";
 import { actions } from "../server/actions";
 
 function ctx() {

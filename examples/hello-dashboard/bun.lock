@@ -3,9 +3,9 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "@bunstead/example-hello-dashboard",
+      "name": "@spacestead/example-hello-dashboard",
       "dependencies": {
-        "@bunstead/app-sdk": "file:../../packages/app-sdk",
+        "@spacestead/app-sdk": "file:../../packages/app-sdk",
         "react": "^19.2.3",
         "react-dom": "^19.2.3",
         "zod": "^4.2.1",
@@ -19,7 +19,7 @@
     },
   },
   "packages": {
-    "@bunstead/app-sdk": ["@bunstead/app-sdk@file:../../packages/app-sdk", { "dependencies": { "zod": "^4.2.1" }, "devDependencies": { "@types/bun": "latest", "typescript": "^5.9.3" } }],
+    "@spacestead/app-sdk": ["@spacestead/app-sdk@file:../../packages/app-sdk", { "dependencies": { "zod": "^4.2.1" }, "devDependencies": { "@types/bun": "latest", "typescript": "^5.9.3" } }],
 
     "@types/bun": ["@types/bun@1.5.0", "", { "dependencies": { "bun-types": "1.5.0" } }, "sha512-0M9ZFP/obsQnRCvch2JAtu4i4NOCs3Joij6C/vIeAnAql2Af90NZbgrFIOY/5KCZPQ0ModYyEfF6iCD95zsawQ=="],
 

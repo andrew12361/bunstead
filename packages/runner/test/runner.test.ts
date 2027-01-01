@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
-import { defineAction, defineActions } from "@bunstead/app-sdk";
+import { defineAction, defineActions } from "@spacestead/app-sdk";
 import {
   configFromEnvAndArgs,
   createRunnerFetch,
@@ -150,7 +150,7 @@ describe("runner", () => {
   });
 
   test("loadAppActions loads a module path and config parses env/CLI", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bunstead-runner-"));
+    const dir = mkdtempSync(join(tmpdir(), "spacestead-runner-"));
     closers.push(() => rmSync(dir, { recursive: true, force: true }));
     const modulePath = join(dir, "actions.ts");
     const sdkPath = join(process.cwd(), "../app-sdk/src/index.ts");

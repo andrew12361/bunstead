@@ -1,4 +1,12 @@
-# Bunstead roadmap and stage gates
+# Spacestead roadmap and stage gates
+
+The product was renamed from **Bunstead** to **Spacestead** on
+2027-01-01, after the Stage 4 gate. The rename changed the product
+name, repository, GHCR image, Elixir application/modules, Bun SDK
+package (`@spacestead/app-sdk`), environment variables
+(`SPACESTEAD_*`, with `BUNSTEAD_*` kept as aliases), and the Unraid
+template, while preserving existing `/data` installs. Stage 5 has
+not started.
 
 Development proceeds in stages. Each stage ends at a **gate**: a demonstration of what was built, the evidence it works, the decisions needed, and explicit feedback from Andrew before the next stage begins. A stage is not done because code exists; it is done when its exit criteria are demonstrated.
 
@@ -54,7 +62,7 @@ Goal: a hand-written template app runs end to end through the gateway. No AI yet
 
 Scope:
 
-- App template (React + TypeScript client, TypeScript actions, Drizzle/SQLite) and Bunstead SDK (`defineAction`, typed client, `ctx.db()`).
+- App template (React + TypeScript client, TypeScript actions, Drizzle/SQLite) and Spacestead SDK (`defineAction`, typed client, `ctx.db()`).
 - Build pipeline: Bun builds client bundle and server actions into an immutable version directory.
 - Worker supervision from Elixir: start on demand, timeouts, resource limits, crash restart, idle stop.
 - Action gateway: authn/authz, envelope validation, dispatch, logging.
@@ -68,7 +76,7 @@ Exit criteria: a sample dashboard (hand-written) is deployed, serves data from i
 
 Feedback needed: SDK shape, egress policy (no network by default vs. allowlist grants), and idle-worker behavior.
 
-## Stage 4 — AI builder (implemented locally, awaiting gate)
+## Stage 4 — AI builder (implemented)
 
 Goal: prompt → working app, with versioning and repair.
 
@@ -79,7 +87,7 @@ Implemented:
   Completions, and OpenAI-compatible endpoints incl. local models;
   admin-configured provider/model/base URL, API key AES-GCM encrypted at
   rest (key derived from SECRET_KEY_BASE), masked in UI, env overrides
-  (BUNSTEAD_AI_*), test-connection, monthly budget cap with usage/cost
+  (SPACESTEAD_AI_*), test-connection, monthly budget cap with usage/cost
   tracking per run.
 - Builder loop: structured JSON file operations → strict validation
   (path allowlist, size/count caps, dependency allowlist, forbidden-API
@@ -103,7 +111,7 @@ Exit criteria: from a cold start, a user prompts for a non-trivial dashboard and
 
 Feedback needed: provider/model defaults, diff/confirmation UX, and how much autonomy the builder gets before asking.
 
-## Stage 5 — Scheduling
+## Stage 5 — Scheduling (planned, not started)
 
 Goal: Muse-style schedules invoking app actions.
 
@@ -142,10 +150,10 @@ Feedback needed: whether to pursue harder isolation (per-app containers), public
 Reference products studied for feature completeness: **Lovable**
 (prompt-first builder) and **Replit** (full workspace), with **OpenHands**
 as the design-language reference ([design.md](design.md)). Each expected
-feature is mapped to the Bunstead stage that delivers it. "Shell" means
+feature is mapped to the Spacestead stage that delivers it. "Shell" means
 the surface exists in the UI, disabled and stage-labeled.
 
-| Feature (reference) | Bunstead stage | Status |
+| Feature (reference) | Spacestead stage | Status |
 | --- | --- | --- |
 | Prompt-first home with suggestion chips (Lovable) | 2 shell → 4 generation | Implemented (builds when provider configured) |
 | Project grid with status (Lovable/Replit) | 2 | In progress |
@@ -163,7 +171,7 @@ the surface exists in the UI, disabled and stage-labeled.
 | AI providers, model choice, budgets (both) | 4 | Implemented |
 | Security scan before publish (Lovable) | 4 | Planned |
 | Global search / command palette (both) | 4 | Planned |
-| Schedules + run history / activity (Bunstead core) | 5 | Planned |
+| Schedules + run history / activity (Spacestead core) | 5 | Planned |
 | Backups, restore, export (Replit) | 2 boot snapshots → 6 UI/restore | Planned |
 | Git sync / export per app (both) | 6 | Planned |
 | Share roles viewer/editor per app (Lovable) | 6 | Planned |

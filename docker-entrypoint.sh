@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-DATA_DIR="${BUNSTEAD_DATA_DIR:-/data}"
+DATA_DIR="${SPACESTEAD_DATA_DIR:-${BUNSTEAD_DATA_DIR:-/data}}"
 mkdir -p "$DATA_DIR" 2>/dev/null || true
 
 # If PUID/PGID are not set, adopt the existing /data owner's IDs when it is

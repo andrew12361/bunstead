@@ -1,6 +1,6 @@
-# @bunstead/runner
+# @spacestead/runner
 
-Stage 1 Bun process runner for one generated Bunstead app. The Elixir/Phoenix
+Stage 1 Bun process runner for one generated Spacestead app. The Elixir/Phoenix
 control plane is expected to start one runner process per deployed app/version,
 authenticate and authorize browser requests, then proxy action calls to this
 runner over localhost or another private interface.
@@ -24,7 +24,7 @@ bun run src/cli.ts ../../examples/hello-dashboard/server/actions.ts
 ```
 
 The module must export `actions` (or a default export) created with
-`defineActions()` from `@bunstead/app-sdk`.
+`defineActions()` from `@spacestead/app-sdk`.
 
 ## Environment
 

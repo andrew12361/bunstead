@@ -22,7 +22,7 @@ dist/
 .npmrc.local
 
 # --- Databases & runtime data ---
-# Bunstead keeps all state under /data at runtime; never commit it.
+# Spacestead keeps all state under /data at runtime; never commit it.
 *.db
 *.db-shm
 *.db-wal

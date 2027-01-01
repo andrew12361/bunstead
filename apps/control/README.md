@@ -1,6 +1,6 @@
-# Bunstead control plane
+# Spacestead control plane
 
-Phoenix application for Bunstead's Elixir control plane. Stage 2 adds
+Phoenix application for Spacestead's Elixir control plane. Stage 2 adds
 first-run admin setup, invite-only accounts, revocable sessions, per-user
 spaces, an app registry, admin people/invites, `/health`, and boot-time
 control-database backup before release migrations.
@@ -32,8 +32,8 @@ mix format --check-formatted
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `SECRET_KEY_BASE` | required | Phoenix session/signing secret; keep stable across upgrades |
-| `BUNSTEAD_DATA_DIR` | `/data` | Persistent data root inside the container |
-| `DATABASE_PATH` | `$BUNSTEAD_DATA_DIR/control/bunstead.db` | Control-plane SQLite database |
+| `SPACESTEAD_DATA_DIR` | `/data` | Persistent data root inside the container |
+| `DATABASE_PATH` | `$SPACESTEAD_DATA_DIR/control/spacestead.db` | Control-plane SQLite database |
 | `PORT` | `4000` | HTTP listen port |
 | `PHX_HOST` | `localhost` | Host used when generating URLs |
 | `PHX_SCHEME` | `http` | Scheme used when generating URLs |

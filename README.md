@@ -1,14 +1,14 @@
-# Bunstead
+# Spacestead
 
 **A self-hosted home for AI-built dashboards and small apps.**
 
-Bunstead is an early-stage, self-hosted AI app platform designed for Unraid and other home servers. The intended experience is simple: each user has a space, describes a dashboard or app in chat, and the platform builds, versions, runs, and schedules it.
+Spacestead is an early-stage, self-hosted AI app platform designed for Unraid and other home servers. The intended experience is simple: each user has a space, describes a dashboard or app in chat, and the platform builds, versions, runs, and schedules it.
 
-> **Status: Stage 4 implemented locally, awaiting gate.** Accounts, spaces, the Bun runtime (immutable versions, build/deploy/rollback, supervised workers, authenticated gateway), and now the AI builder: configure Anthropic, OpenAI, or an OpenAI-compatible/local model in Settings, then prompt from the home page or per-app Plan/Build/Chat. Scheduling (Stage 5) is planned, not a current feature. The published GHCR image may lag this repository until Stage 4 passes CI and publishes. See the [roadmap](docs/roadmap.md) for the stage gates.
+> **Status: Stage 4 implemented and published; renamed from Bunstead to Spacestead on 2027-01-01.** Accounts, spaces, the Bun runtime (immutable versions, build/deploy/rollback, supervised workers, authenticated gateway), and the AI builder: configure Anthropic, OpenAI, or an OpenAI-compatible/local model in Settings, then prompt from the home page or per-app Plan/Build/Chat. Scheduling (Stage 5) is planned, not a current feature, and has not started. See the [roadmap](docs/roadmap.md) for the stage gates and [Upgrading from Bunstead](#upgrading-from-bunstead) if you installed under the old name.
 
 ## Chosen architecture
 
-Bunstead uses a hybrid design modeled on Muse spaces:
+Spacestead uses a hybrid design modeled on Muse spaces:
 
 - **Elixir/Phoenix control plane** — users, spaces, AI builder orchestration, app versions and deployments, scheduling, authorization, and the action gateway.
 - **Bun generated apps** — each dashboard/app has a React + TypeScript frontend, TypeScript backend actions running on Bun, and its own SQLite database.
@@ -53,10 +53,30 @@ On Unraid:
 
 1. Install from the Unraid template (or add a container manually) using the GHCR image.
 2. Map a persistent appdata directory to `/data`.
-3. Set the web port and required environment variables (secret key base; AI provider keys are configured in Settings or via BUNSTEAD_AI_* env vars).
+3. Set the web port and required environment variables (secret key base; AI provider keys are configured in Settings or via SPACESTEAD_AI_* env vars).
 4. Open the web UI and complete first-run setup to create the admin account and first space.
 
-The image is `ghcr.io/andrew12361/bunstead:latest`, with the Unraid template at `unraid/bunstead.xml`.
+The image is `ghcr.io/andrew12361/spacestead:latest`, with the Unraid template at `unraid/spacestead.xml`.
+
+## Upgrading from Bunstead
+
+Spacestead was renamed from Bunstead on 2027-01-01. Existing installs keep
+working; to move to the new image:
+
+1. Point the container at `ghcr.io/andrew12361/spacestead:latest` (the old
+   `ghcr.io/andrew12361/bunstead` image remains available for rollback but
+   no longer receives updates).
+2. Keep the same `/data` appdata mapping and the same `SECRET_KEY_BASE`.
+   Do not rename the appdata directory.
+3. Your existing control database (`/data/control/bunstead.db`) is detected
+   and kept in use; fresh installs create `spacestead.db`. If you set
+   `DATABASE_PATH` explicitly, leave it as is.
+4. `BUNSTEAD_*` environment variables are still accepted as aliases;
+   `SPACESTEAD_*` wins when both are set. Rename them at your leisure.
+5. Existing generated apps keep running and rebuilding: the image ships a
+   `@bunstead/app-sdk` compatibility alias and an `/opt/bunstead` symlink
+   for pre-rename app versions. New builds use `@spacestead/app-sdk`.
+6. Sessions and the stored AI provider key survive the rename.
 
 ## Development
 
@@ -68,7 +88,7 @@ All persistent state is designed to live under a single `/data` volume: control-
 
 ## Security posture
 
-Generated code is treated as untrusted, even when a trusted user prompted for it. Bun processes provide crash isolation, not a security sandbox. Bunstead's initial target is a single household of trusted users on a home server; it is **not** designed for untrusted public multi-tenancy. Read [docs/security.md](docs/security.md) before exposing an instance beyond your LAN or tailnet.
+Generated code is treated as untrusted, even when a trusted user prompted for it. Bun processes provide crash isolation, not a security sandbox. Spacestead's initial target is a single household of trusted users on a home server; it is **not** designed for untrusted public multi-tenancy. Read [docs/security.md](docs/security.md) before exposing an instance beyond your LAN or tailnet.
 
 ## License
 

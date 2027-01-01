@@ -1,20 +1,20 @@
-/* Bunstead design system — see docs/design.md.
+/* Spacestead design system — see docs/design.md.
    OpenHands-inspired: dark, dense, IDE-like. Near-black surfaces,
    yellow primary (#ffe165), blue accent (#277dff). */
 
 @import "tailwindcss" source(none);
-@import "phoenix-colocated/bunstead/colocated.css";
+@import "phoenix-colocated/spacestead/colocated.css";
 @source "../css";
 @source "../js";
-@source "../../lib/bunstead_web";
-@source "../../_build/dev/phoenix-colocated/bunstead/*/";
+@source "../../lib/spacestead_web";
+@source "../../_build/dev/phoenix-colocated/spacestead/*/";
 
 @plugin "../vendor/heroicons";
 @plugin "daisyui/packages/bundle/daisyui" {
   themes: false;
 }
 
-/* Single dark theme mapped to Bunstead tokens (flash/core components). */
+/* Single dark theme mapped to Spacestead tokens (flash/core components). */
 @plugin "daisyui/packages/bundle/daisyui-theme" {
   name: "dark";
   default: true;

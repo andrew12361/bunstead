@@ -1,6 +1,6 @@
-# Bunstead design language
+# Spacestead design language
 
-Bunstead should look and feel like a professional developer product, not an
+Spacestead should look and feel like a professional developer product, not an
 admin panel. The reference points, chosen deliberately:
 
 - **OpenHands** for the visual language: dark, dense, IDE-like surfaces;
@@ -11,7 +11,7 @@ admin panel. The reference points, chosen deliberately:
 - **Replit** for workspace completeness: editor, console/logs, database,
   secrets, checkpoints/rollback, deployments, templates/imports.
 
-Bunstead is none of these products; it borrows their proven shapes and
+Spacestead is none of these products; it borrows their proven shapes and
 runs them self-hosted on the owner's hardware. Feature mapping to stages
 lives in [roadmap.md](roadmap.md#feature-completeness-matrix).
 

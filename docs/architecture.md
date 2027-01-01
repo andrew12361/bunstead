@@ -1,4 +1,4 @@
-# Bunstead architecture
+# Spacestead architecture
 
 This document describes the chosen architecture and the planned design. Stage 2 implements accounts/sessions/spaces/registry; Stage 3 implements the Bun runtime and Stage 4 the AI builder, both locally awaiting their gates; components marked **planned** do not exist yet. See [roadmap.md](roadmap.md) for sequencing and [ADR 0001](decisions/0001-elixir-control-plane-bun-apps.md) for the decision record.
 
@@ -40,7 +40,7 @@ Responsibilities, in stage order:
 
 1. **Stage 1:** boot, placeholder page, health endpoint.
 2. **Stage 2 (implemented):** user accounts, sessions, spaces, first-run setup, app registry metadata.
-3. **Stage 3 (implemented):** action gateway, Bun worker supervision (on-demand start, health check, capped-backoff restart, 15-minute idle stop), immutable versions under `$BUNSTEAD_DATA_DIR/apps/<app-id>/versions/<n>/{source,dist}` with `app.db` outside versions, template build/deploy/rollback, read-only Code/Data tabs, worker Logs tab.
+3. **Stage 3 (implemented):** action gateway, Bun worker supervision (on-demand start, health check, capped-backoff restart, 15-minute idle stop), immutable versions under `$SPACESTEAD_DATA_DIR/apps/<app-id>/versions/<n>/{source,dist}` with `app.db` outside versions, template build/deploy/rollback, read-only Code/Data tabs, worker Logs tab.
 4. **Stage 4 (implemented):** AI builder orchestration — provider abstraction (Anthropic, OpenAI, OpenAI-compatible/local), encrypted provider key, budget/usage tracking, Plan/Build/Chat runs, structured file-operation validation, repair loop, diffs, audit entries.
 5. **Stage 5:** scheduler and job execution.
 6. **Stage 6:** backup/restore tooling, metrics, audit log surfaces.
@@ -61,14 +61,14 @@ app/
 └── app.db             per-app SQLite database (runtime state, not source)
 ```
 
-Bunstead provides its own small SDK (implemented, Stage 1/3) with:
+Spacestead provides its own small SDK (implemented, Stage 1/3) with:
 
 - `defineAction({ request, response, handler })` — typed action definitions;
 - a typed client proxy so React calls actions as functions while transport stays JSON;
 - `ctx.db()` — injected access to the app's own SQLite database; handlers never open arbitrary database files;
 - build conventions so the builder and runtime agree on output locations.
 
-This SDK is Bunstead's own; it is modeled on, but not compatible with, any proprietary space SDK.
+This SDK is Spacestead's own; it is modeled on, but not compatible with, any proprietary space SDK.
 
 ### Action gateway
 
@@ -155,8 +155,8 @@ The builder talks to model providers through a single internal behaviour (Elixir
 Implemented in Stage 4:
 
 - **Providers:** Anthropic Messages API, OpenAI Chat Completions, and any OpenAI-compatible endpoint (custom base URL, including local models; key optional for keyless local endpoints). HTTP via OTP `:httpc` + Jason, TLS peer verification.
-- **Configuration:** provider/model/base URL/budget/confirm-toggle are admin settings; the API key is AES-256-GCM encrypted in the control DB with a key derived from `SECRET_KEY_BASE`, masked in the UI, and never exposed to generated apps or workers. `BUNSTEAD_AI_*` environment variables override settings.
-- **Builder contract:** the model receives the SDK contract system prompt, current source (truncated to a context budget), and the user's request; Build mode returns strict JSON `{summary, files: [{path, content}], notes}` — never shell commands. Validation enforces path allowlist (client/, server/, package.json, README.md, tsconfig.json), file count/size caps, dependency allowlist (react, react-dom, zod, @bunstead/app-sdk), and a forbidden-API scan (fs, child_process, process.env, eval). Files stage into a new immutable version over the current source; Bun builds; failures feed back for up to 2 repair attempts; success deploys (or awaits confirmation if the admin enabled confirm-before-deploy).
+- **Configuration:** provider/model/base URL/budget/confirm-toggle are admin settings; the API key is AES-256-GCM encrypted in the control DB with a key derived from `SECRET_KEY_BASE`, masked in the UI, and never exposed to generated apps or workers. `SPACESTEAD_AI_*` environment variables override settings.
+- **Builder contract:** the model receives the SDK contract system prompt, current source (truncated to a context budget), and the user's request; Build mode returns strict JSON `{summary, files: [{path, content}], notes}` — never shell commands. Validation enforces path allowlist (client/, server/, package.json, README.md, tsconfig.json), file count/size caps, dependency allowlist (react, react-dom, zod, @spacestead/app-sdk), and a forbidden-API scan (fs, child_process, process.env, eval). Files stage into a new immutable version over the current source; Bun builds; failures feed back for up to 2 repair attempts; success deploys (or awaits confirmation if the admin enabled confirm-before-deploy).
 - **Runs:** async under a Task supervisor, one active run per app (partial unique index), per-run timeout, status polling endpoint, per-run diff (summary + capped unified diff), token/cost-estimate recording, monthly budget cap pre-check, audit entries, secret redaction in messages/errors/logs.
 - **Modes:** Plan returns a plan with no file changes (approve → Build), Chat answers with app context and no changes, Build generates.
 - **No provider lock-in in app code:** generated apps contain no provider SDKs or keys. If an app needs AI at runtime, that goes through a gateway-mediated capability with explicit grants (planned, post-Stage 4).

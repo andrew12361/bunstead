@@ -2,7 +2,7 @@ import type { Database } from "bun:sqlite";
 import type { z } from "zod";
 
 /**
- * Context injected by the Bunstead runner for every action invocation.
+ * Context injected by the Spacestead runner for every action invocation.
  *
  * `db()` returns the per-app SQLite database owned by the runner process.
  * App code must not assume it can open arbitrary databases or files: the
@@ -20,7 +20,7 @@ export interface ActionDefinition<
   InputSchema extends z.ZodType = z.ZodType,
   OutputSchema extends z.ZodType = z.ZodType,
 > {
-  readonly kind: "bunstead.action";
+  readonly kind: "spacestead.action";
   readonly description?: string;
   readonly input: InputSchema;
   readonly output: OutputSchema;

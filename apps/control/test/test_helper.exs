@@ -1,2 +1,2 @@
 ExUnit.start()
-Ecto.Adapters.SQL.Sandbox.mode(Bunstead.Repo, :manual)
+Ecto.Adapters.SQL.Sandbox.mode(Spacestead.Repo, :manual)

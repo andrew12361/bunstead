@@ -1,11 +1,11 @@
 # Hello dashboard example
 
-Minimal Stage 1 Bunstead app:
+Minimal Stage 1 Spacestead app:
 
 - `server/actions.ts` exports `getDashboard` and `increment` actions.
 - Actions use the runner-injected per-app SQLite database through `ctx.db()`.
 - `client/` is a React + TypeScript page using the typed
-  `@bunstead/app-sdk/client` proxy, which POSTs `{ action, args }` to
+  `@spacestead/app-sdk/client` proxy, which POSTs `{ action, args }` to
   `./actions`.
 
 ## Commands
