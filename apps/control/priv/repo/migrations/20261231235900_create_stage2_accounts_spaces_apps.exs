@@ -1,9 +1,9 @@
-defmodule Bunstead.Repo.Migrations.CreateStage2AccountsSpacesApps do
+defmodule Spacestead.Repo.Migrations.CreateStage2AccountsSpacesApps do
   use Ecto.Migration
 
   def change do
     create table(:instance_settings) do
-      add :instance_name, :string, null: false, default: "Bunstead"
+      add :instance_name, :string, null: false, default: "Spacestead"
       add :setup_completed_at, :utc_datetime
       timestamps(type: :utc_datetime)
     end

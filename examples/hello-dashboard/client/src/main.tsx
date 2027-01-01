@@ -1,4 +1,4 @@
-import { createActionClient } from "@bunstead/app-sdk/client";
+import { createActionClient } from "@spacestead/app-sdk/client";
 import { StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { HelloDashboardActions } from "../../server/actions";
@@ -39,7 +39,7 @@ function App() {
 
   return (
     <main>
-      <p className="eyebrow">Bunstead example</p>
+      <p className="eyebrow">Spacestead example</p>
       <h1>{dashboard?.title ?? "Hello dashboard"}</h1>
       <p className="count">{dashboard?.count ?? "—"}</p>
       <p>

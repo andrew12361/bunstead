@@ -1,6 +1,6 @@
 {
   "dependencies": {
-    "@bunstead/app-sdk": "file:../../packages/app-sdk",
+    "@spacestead/app-sdk": "file:../../packages/app-sdk",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
     "zod": "^4.2.1"
@@ -11,7 +11,7 @@
     "@types/react-dom": "^19.2.3",
     "typescript": "^5.9.3"
   },
-  "name": "@bunstead/example-hello-dashboard",
+  "name": "@spacestead/example-hello-dashboard",
   "private": true,
   "scripts": {
     "build": "bun build ./client/index.html --minify --outdir ./dist/client && bun build ./server/actions.ts --outdir ./dist/server --target bun --external zod",

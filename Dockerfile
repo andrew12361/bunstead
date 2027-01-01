@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1
 #
-# Bunstead image (Stage 3 runtime): one container containing
+# Spacestead image (Stage 3 runtime): one container containing
 #   - the Elixir/Phoenix control-plane release (apps/control)
 #   - the Bun runtime plus the app SDK, runner, and hello-dashboard example
-#     (packages/*, examples/*) under /opt/bunstead
+#     (packages/*, examples/*) under /opt/spacestead
 # Persistent state lives under /data (mount Unraid appdata there).
 #
 # Toolchain pins:
@@ -96,36 +96,45 @@ ENV LANG=en_US.UTF-8 \
     MIX_ENV=prod \
     PHX_SERVER=true \
     PORT=4000 \
-    DATABASE_PATH=/data/control/bunstead.db \
-    BUNSTEAD_DATA_DIR=/data \
-    BUNSTEAD_HOME=/opt/bunstead \
-    BUNSTEAD_TEMPLATE_DIR=/opt/bunstead/examples/hello-dashboard \
-    BUNSTEAD_RUNNER_PATH=/opt/bunstead/packages/runner/dist/cli.js \
-    BUNSTEAD_SDK_DIR=/opt/bunstead/packages/app-sdk \
-    BUNSTEAD_BUN_PATH=/usr/local/bin/bun \
+    # DATABASE_PATH intentionally unset: runtime.exs picks an existing
+    # control/bunstead.db (pre-rename installs) or control/spacestead.db.
+    SPACESTEAD_DATA_DIR=/data \
+    SPACESTEAD_HOME=/opt/spacestead \
+    SPACESTEAD_TEMPLATE_DIR=/opt/spacestead/examples/hello-dashboard \
+    SPACESTEAD_RUNNER_PATH=/opt/spacestead/packages/runner/dist/cli.js \
+    SPACESTEAD_SDK_DIR=/opt/spacestead/packages/app-sdk \
+    SPACESTEAD_BUN_PATH=/usr/local/bin/bun \
     HOME=/data
 
 # Default non-root runtime identity. The entrypoint starts as root only to
 # fix /data ownership for PUID/PGID (Unraid template defaults to 99:100),
 # then drops privileges before starting the app.
-RUN groupadd --gid 1000 bunstead \
- && useradd --uid 1000 --gid bunstead --home-dir /data --shell /usr/sbin/nologin bunstead \
+RUN groupadd --gid 1000 spacestead \
+ && useradd --uid 1000 --gid spacestead --home-dir /data --shell /usr/sbin/nologin spacestead \
  && mkdir -p /data /app \
- && chown bunstead:bunstead /data /app
+ && chown spacestead:spacestead /data /app
 
 WORKDIR /app
 
 # Phoenix release.
-COPY --from=elixir-builder --chown=bunstead:bunstead \
-     /app/control/_build/prod/rel/bunstead ./
+COPY --from=elixir-builder --chown=spacestead:spacestead \
+     /app/control/_build/prod/rel/spacestead ./
 
 # Bun runtime binary (glibc build; matches the Debian trixie base).
 COPY --from=bun-builder /usr/local/bin/bun /usr/local/bin/bun
 
 # SDK, runner, and example app (source + node_modules + dist), preserving
 # the relative layout their file: dependencies expect.
-COPY --from=bun-builder --chown=bunstead:bunstead /build/packages /opt/bunstead/packages
-COPY --from=bun-builder --chown=bunstead:bunstead /build/examples /opt/bunstead/examples
+COPY --from=bun-builder --chown=spacestead:spacestead /build/packages /opt/spacestead/packages
+COPY --from=bun-builder --chown=spacestead:spacestead /build/examples /opt/spacestead/examples
+
+# Compatibility for pre-rename installs: existing app versions under
+# /data may hold absolute node_modules symlinks into /opt/bunstead and
+# import the SDK as @bunstead/app-sdk. Keep both resolving.
+RUN ln -s /opt/spacestead /opt/bunstead \
+ && mkdir -p /opt/spacestead/examples/hello-dashboard/node_modules/@bunstead \
+ && ln -s /opt/spacestead/packages/app-sdk \
+      /opt/spacestead/examples/hello-dashboard/node_modules/@bunstead/app-sdk
 
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
@@ -139,4 +148,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
   CMD bun -e "const r = await fetch('http://127.0.0.1:' + (process.env.PORT || 4000) + '/health'); process.exit(r.ok ? 0 : 1)"
 
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
-CMD ["/app/bin/bunstead", "start"]
+CMD ["/app/bin/spacestead", "start"]

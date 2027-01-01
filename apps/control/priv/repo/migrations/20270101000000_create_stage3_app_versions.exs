@@ -1,4 +1,4 @@
-defmodule Bunstead.Repo.Migrations.CreateStage3AppVersions do
+defmodule Spacestead.Repo.Migrations.CreateStage3AppVersions do
   use Ecto.Migration
 
   def change do

@@ -1,9 +1,9 @@
-# Bunstead developer tasks. Toolchain: Elixir 1.20.5 / OTP 29.2.1 / Bun 1.4.4
+# Spacestead developer tasks. Toolchain: Elixir 1.20.5 / OTP 29.2.1 / Bun 1.4.4
 # (see .tool-versions; `asdf install` or `mise install` if you use them).
 
 CONTROL := apps/control
 BUN_PACKAGES := packages/app-sdk packages/runner examples/hello-dashboard
-IMAGE ?= bunstead:dev
+IMAGE ?= spacestead:dev
 
 .PHONY: help setup test test-elixir test-bun format dev dev-runner docker-build docker-run clean
 

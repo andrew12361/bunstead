@@ -1,20 +1,20 @@
-/* Bunstead design system — see docs/design.md.
+/* Spacestead design system — see docs/design.md.
    OpenHands-inspired: dark, dense, IDE-like. Near-black surfaces,
    yellow primary (#ffe165), blue accent (#277dff). */
 
 @import "tailwindcss" source(none);
-@import "phoenix-colocated/bunstead/colocated.css";
+@import "phoenix-colocated/spacestead/colocated.css";
 @source "../css";
 @source "../js";
-@source "../../lib/bunstead_web";
-@source "../../_build/dev/phoenix-colocated/bunstead/*/";
+@source "../../lib/spacestead_web";
+@source "../../_build/dev/phoenix-colocated/spacestead/*/";
 
 @plugin "../vendor/heroicons";
 @plugin "daisyui/packages/bundle/daisyui" {
   themes: false;
 }
 
-/* Single dark theme mapped to Bunstead tokens (flash/core components). */
+/* Single dark theme mapped to Spacestead tokens (flash/core components). */
 @plugin "daisyui/packages/bundle/daisyui-theme" {
   name: "dark";
   default: true;
@@ -201,6 +201,17 @@ a.bs-card:hover { border-color: #454552; }
 .bs-pill-accepted, .bs-pill-admin { color: var(--bs-green); }
 .bs-pill-expired, .bs-pill-revoked { color: var(--bs-red); }
 .bs-pill-member { color: var(--bs-blue); }
+.bs-pill-enabled, .bs-pill-succeeded { color: var(--bs-green); }
+.bs-pill-disabled { color: #6d6d7a; }
+.bs-pill-running { color: var(--bs-yellow); }
+.bs-pill-failed { color: var(--bs-red); }
+.bs-pill-skipped { color: var(--bs-yellow); }
+.bs-json {
+  background: var(--bs-rail); border: 1px solid var(--bs-line); border-radius: 10px;
+  padding: 10px 12px; font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 12.5px; line-height: 1.6; color: #b7dcb7; overflow-x: auto;
+  white-space: pre-wrap; word-break: break-word; max-width: 480px; margin-top: 6px;
+}
 
 .bs-table-wrap { overflow-x: auto; border: 1px solid var(--bs-line); border-radius: 16px; background: var(--bs-panel); }
 .bs-table { width: 100%; border-collapse: collapse; font-size: 15px; }

@@ -1,4 +1,4 @@
-import { defineAction, defineActions, type ActionContext } from "@bunstead/app-sdk";
+import { defineAction, defineActions, type ActionContext } from "@spacestead/app-sdk";
 import { z } from "zod";
 
 const dashboardSchema = z.object({

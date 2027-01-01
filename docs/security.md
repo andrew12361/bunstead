@@ -1,14 +1,14 @@
-# Bunstead security model
+# Spacestead security model
 
-Bunstead runs AI-generated code on a home server. That is the product, and it is also the risk. This document states the threat model plainly so design and marketing claims never outrun it.
+Spacestead runs AI-generated code on a home server. That is the product, and it is also the risk. This document states the threat model plainly so design and marketing claims never outrun it.
 
-**Stage note:** Stages 2–4 implement invite-only accounts, Argon2 password hashing, revocable hashed session tokens, login lockout/rate limiting, owner-scoped authorization, the Bun runtime/gateway, and the AI builder. Andrew approved the Stage 3 defaults: egress allow-all for the trusted household, 15-minute idle worker stop, and the `defineAction`/Zod/`ctx.db()` SDK contract. Controls below marked planned are requirements, not current behavior.
+**Stage note:** Stages 2–5 implement invite-only accounts, Argon2 password hashing, revocable hashed session tokens, login lockout/rate limiting, owner-scoped authorization, the Bun runtime/gateway, the AI builder, and scheduling (Stage 5 implemented locally, pending CI/GHCR verification). Andrew approved the Stage 3 defaults: egress allow-all for the trusted household, 15-minute idle worker stop, and the `defineAction`/Zod/`ctx.db()` SDK contract. Controls below marked planned are requirements, not current behavior.
 
 ## Trust assumptions
 
 - **Users are trusted.** The initial deployment target is one household: the owner and people they invite. A malicious authenticated user is out of scope for early stages.
 - **Generated code is untrusted.** Even when a trusted user asked for the app, the code was written by a model, may have been influenced by untrusted data (web pages, API responses, pasted content), and may simply be buggy in dangerous ways.
-- **The host is valuable.** Bunstead runs on a server that likely holds family photos, documents, and other services. Containing a bad app matters more than app convenience.
+- **The host is valuable.** Spacestead runs on a server that likely holds family photos, documents, and other services. Containing a bad app matters more than app convenience.
 - **The network is hostile if exposed.** The default posture is LAN/tailnet only. Internet exposure requires the hardening stage and a reverse proxy with TLS; it is never the default.
 
 ## Threats and controls
@@ -64,9 +64,15 @@ Generated apps want npm packages; every package is third-party code running in a
 
 ### 6. Scheduler abuse and accidents
 
-- Schedules are created only by explicit user action, listed centrally, and disable-able in one click.
-- Occurrence claiming is idempotent; overlap and misfire policies prevent stampedes after downtime.
-- Scheduled actions run under the same timeouts, limits, and logging as interactive ones. A schedule cannot grant an app capabilities it does not already have.
+Controls (implemented Stage 5):
+
+- Schedules are created only by explicit user action, listed centrally (and per app), owner-scoped (other users get 404 on view/edit/run/delete), and disable-able in one click. Nothing runs on a schedule the user did not create.
+- Occurrence claiming is idempotent (conditional `next_run_at` advance + unique occurrence key in one transaction); overlap (`skip` default) and missed-run (`run_once` default, coalescing backlogs) policies prevent stampedes after downtime. A one-time schedule disables itself after firing.
+- Abuse limits: minimum interval 60s, at most 100 schedules per user, args capped at 16 KiB of JSON, action timeout 35s (same as interactive gateway calls), stored output capped at 64 KiB, worker response capped at 1 MiB. Scheduled actions invoke the app's own worker exactly like interactive ones; a schedule cannot grant an app capabilities it does not already have.
+- Every run — scheduled, manual, skipped, failed — is recorded with input and output/error in run history; runs interrupted by a restart are marked failed rather than left `running`. Schedule changes write audit entries.
+- Timezone data ships with the image (`tzdata`, autoupdate disabled); scheduling needs no network access.
+
+Honest limitations: schedules run with the app's full existing capabilities (including its network egress posture) at the chosen cadence; there is no per-schedule capability scoping or approval step, and run-history output is stored as returned by the action (apps should not return secrets).
 
 ### 7. Platform vulnerabilities
 
@@ -79,12 +85,12 @@ Generated apps want npm packages; every package is third-party code running in a
 Security includes not losing the data.
 
 - **What to back up:** the entire `/data` volume. It contains the control database, every app's versions and database, and encrypted secrets.
-- **Consistency:** SQLite databases must be snapshotted consistently (WAL checkpoint or the SQLite backup API), not copied mid-write. Bunstead will provide a backup command/endpoint that produces a consistent snapshot archive (planned, Stage 6); until then, stop the container before copying `/data`.
+- **Consistency:** SQLite databases must be snapshotted consistently (WAL checkpoint or the SQLite backup API), not copied mid-write. Spacestead will provide a backup command/endpoint that produces a consistent snapshot archive (planned, Stage 6); until then, stop the container before copying `/data`.
 - **Encryption key:** if secrets encryption uses an external key, back it up separately from `/data`. Losing it means re-entering provider keys and app secrets after restore.
 - **Restore:** fresh container + restored `/data` + same environment variables. Restore must be tested, not assumed: the Stage 6 gate includes a demonstrated restore on a clean install.
 - **Exports:** a single app can be exported (source + database, without secrets) for inspection or migration. Export is a user right, not an admin favor.
 
 ## Disclosure and expectations
 
-- Bunstead is early-stage software for trusted households. Do not expose it to the internet, and do not invite users you would not trust with code execution on the server, until the hardening stage is complete and its limitations are documented.
+- Spacestead is early-stage software for trusted households. Do not expose it to the internet, and do not invite users you would not trust with code execution on the server, until the hardening stage is complete and its limitations are documented.
 - Security issues should be reported privately to the maintainer (contact to be added to the repository when it is public) rather than in public issues.

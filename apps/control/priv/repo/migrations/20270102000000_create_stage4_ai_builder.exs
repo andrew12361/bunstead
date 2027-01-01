@@ -1,4 +1,4 @@
-defmodule Bunstead.Repo.Migrations.CreateStage4AiBuilder do
+defmodule Spacestead.Repo.Migrations.CreateStage4AiBuilder do
   use Ecto.Migration
 
   def change do

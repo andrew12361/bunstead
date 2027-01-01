@@ -1,12 +1,15 @@
-# Bunstead control plane
+# Spacestead control plane
 
-Phoenix application for Bunstead's Elixir control plane. Stage 2 adds
-first-run admin setup, invite-only accounts, revocable sessions, per-user
-spaces, an app registry, admin people/invites, `/health`, and boot-time
-control-database backup before release migrations.
-
-The AI builder, Bun worker supervision, the action gateway, and scheduling
-are later stages. See the repository root `docs/roadmap.md`.
+Phoenix application for Spacestead's Elixir control plane: first-run
+admin setup, invite-only accounts, revocable sessions, per-user spaces,
+an app registry, admin people/invites, `/health`, boot-time
+control-database backup before release migrations, Bun worker
+supervision and the action gateway (Stage 3), the AI builder
+(Stage 4), and scheduling (Stage 5, implemented locally): a
+purpose-built SQLite scheduler (`Spacestead.Scheduling`) with
+one-time/interval/daily/weekly/monthly/cron schedules, IANA
+timezones, idempotent occurrence claiming, and run history. See the
+repository root `docs/roadmap.md`.
 
 ## Development
 
@@ -32,8 +35,8 @@ mix format --check-formatted
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `SECRET_KEY_BASE` | required | Phoenix session/signing secret; keep stable across upgrades |
-| `BUNSTEAD_DATA_DIR` | `/data` | Persistent data root inside the container |
-| `DATABASE_PATH` | `$BUNSTEAD_DATA_DIR/control/bunstead.db` | Control-plane SQLite database |
+| `SPACESTEAD_DATA_DIR` | `/data` | Persistent data root inside the container |
+| `DATABASE_PATH` | `$SPACESTEAD_DATA_DIR/control/spacestead.db` | Control-plane SQLite database |
 | `PORT` | `4000` | HTTP listen port |
 | `PHX_HOST` | `localhost` | Host used when generating URLs |
 | `PHX_SCHEME` | `http` | Scheme used when generating URLs |

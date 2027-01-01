@@ -1,4 +1,4 @@
-defmodule Bunstead.FakeAIProvider do
+defmodule Spacestead.FakeAIProvider do
   @moduledoc """
   Fake provider for tests. Behavior keyed off prompt markers:
   - "make broken build": first build returns source containing BROKEN
@@ -7,7 +7,7 @@ defmodule Bunstead.FakeAIProvider do
   - "bad dep": returns package.json with a disallowed dependency.
   Plan/chat return text. Build returns JSON file operations.
   """
-  @behaviour Bunstead.AI.Provider
+  @behaviour Spacestead.AI.Provider
 
   @impl true
   def test_connection(_config), do: :ok

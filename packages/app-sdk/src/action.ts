@@ -34,7 +34,7 @@ export function defineAction<
   handler: ActionDefinition<InputSchema, OutputSchema>["handler"];
 }): ActionDefinition<InputSchema, OutputSchema> {
   return {
-    kind: "bunstead.action",
+    kind: "spacestead.action",
     ...definition,
   };
 }
@@ -52,7 +52,7 @@ export function isActionDefinition(
   if (!value || typeof value !== "object") return false;
   const candidate = value as Partial<AnyActionDefinition>;
   return (
-    candidate.kind === "bunstead.action" &&
+    candidate.kind === "spacestead.action" &&
     typeof candidate.handler === "function" &&
     !!candidate.input &&
     typeof candidate.input.safeParseAsync === "function" &&
