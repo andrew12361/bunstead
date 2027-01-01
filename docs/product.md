@@ -10,7 +10,7 @@ Spacestead is a self-hosted platform where each user has a space, prompts AI to 
 - **Secondary:** trusted household members, each with their own space, sharing one Spacestead instance.
 - **Not the target (for now):** untrusted public multi-tenancy, SaaS hosting, or enterprise deployment. The security model in [security.md](security.md) assumes users are trusted; generated code is not.
 
-## The core experience (planned)
+## The core experience
 
 1. A user signs in and lands in their space.
 2. They describe what they want in chat: "a dashboard tracking our home energy use," "a chore chart for the kids," "refresh this every morning at 7."
@@ -56,9 +56,9 @@ appear in the shell disabled and stage-labeled — never as fake controls.
 | --- | --- | --- |
 | Repo, Phoenix skeleton, Docker image, GHCR publishing, Unraid template | 1 | Implemented |
 | Accounts, spaces, first-run setup, app registry (metadata only), professional shell: prompt-first home, project grid, app workspace shell, settings hub | 2 | In progress |
-| Bun app runtime: template, SDK, action gateway, per-app SQLite, live preview, data browser, logs, publish | 3 | Planned |
-| AI builder: Plan/Build/Chat, prompt → generate/edit → validate → deploy, code tab, templates/import, secrets/connectors, providers/budgets, security scan, versions, rollback | 4 | Planned |
-| Scheduling: definitions, occurrences, run history, action invocation, Activity/Schedules surfaces | 5 | Planned |
+| Bun app runtime: template, SDK, action gateway, per-app SQLite, live preview, data browser, logs, publish | 3 | Implemented |
+| AI builder: Plan/Build/Chat, prompt → generate/edit → validate → deploy, code tab, templates/import, secrets/connectors, providers/budgets, security scan, versions, rollback | 4 | Implemented (templates/import, secrets/connectors, security scan still planned) |
+| Scheduling: definitions, occurrences, run history, action invocation, Activity/Schedules surfaces | 5 | Implemented locally; pending CI/GHCR verification |
 | Hardening: backup/restore UI, observability, audit log, resource limits, export, Git sync, share roles | 6 | Planned |
 
 Details and exit criteria: [roadmap.md](roadmap.md).

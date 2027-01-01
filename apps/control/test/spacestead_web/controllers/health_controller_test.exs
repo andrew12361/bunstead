@@ -7,7 +7,7 @@ defmodule SpacesteadWeb.HealthControllerTest do
     assert %{
              "ok" => true,
              "service" => "spacestead",
-             "stage" => "stage-4-builder",
+             "stage" => "stage-5-scheduling",
              "database" => "ok"
            } = json_response(conn, 200)
   end

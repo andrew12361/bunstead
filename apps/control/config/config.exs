@@ -11,8 +11,7 @@ config :spacestead,
   ecto_repos: [Spacestead.Repo],
   generators: [timestamp_type: :utc_datetime, binary_id: true],
   # SPACESTEAD_* is current; BUNSTEAD_* (pre-rename) remains accepted.
-  data_dir:
-    System.get_env("SPACESTEAD_DATA_DIR") || System.get_env("BUNSTEAD_DATA_DIR", "/data"),
+  data_dir: System.get_env("SPACESTEAD_DATA_DIR") || System.get_env("BUNSTEAD_DATA_DIR", "/data"),
   boot_backup: false,
   runtime: [idle_timeout_ms: 15 * 60 * 1000, build_timeout_ms: 120_000]
 
@@ -61,6 +60,22 @@ config :logger, :default_formatter,
 
 # Use Jason for JSON parsing in Phoenix
 config :phoenix, :json_library, Jason
+
+# IANA timezones for Stage 5 scheduling (DST-correct next-run math).
+# Autoupdate is disabled: zone data ships with the tzdata release in the
+# image, so scheduling never depends on network access at runtime.
+config :elixir, :time_zone_database, Tzdata.TimeZoneDatabase
+config :tzdata, :autoupdate, :disabled
+
+# Stage 5 purpose-built SQLite scheduler (no Oban/Postgres).
+config :spacestead, :scheduling,
+  enabled: true,
+  tick_interval_ms: 15_000,
+  initial_delay_ms: 2_000,
+  missed_grace_seconds: 120,
+  action_timeout_ms: 35_000,
+  stale_run_after_ms: 300_000,
+  sync_execution: false
 
 # Import environment specific config. This must remain at the bottom
 # of this file so it overrides the configuration defined above.

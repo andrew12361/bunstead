@@ -2,7 +2,7 @@
 
 Spacestead runs AI-generated code on a home server. That is the product, and it is also the risk. This document states the threat model plainly so design and marketing claims never outrun it.
 
-**Stage note:** Stages 2–4 implement invite-only accounts, Argon2 password hashing, revocable hashed session tokens, login lockout/rate limiting, owner-scoped authorization, the Bun runtime/gateway, and the AI builder. Andrew approved the Stage 3 defaults: egress allow-all for the trusted household, 15-minute idle worker stop, and the `defineAction`/Zod/`ctx.db()` SDK contract. Controls below marked planned are requirements, not current behavior.
+**Stage note:** Stages 2–5 implement invite-only accounts, Argon2 password hashing, revocable hashed session tokens, login lockout/rate limiting, owner-scoped authorization, the Bun runtime/gateway, the AI builder, and scheduling (Stage 5 implemented locally, pending CI/GHCR verification). Andrew approved the Stage 3 defaults: egress allow-all for the trusted household, 15-minute idle worker stop, and the `defineAction`/Zod/`ctx.db()` SDK contract. Controls below marked planned are requirements, not current behavior.
 
 ## Trust assumptions
 
@@ -64,9 +64,15 @@ Generated apps want npm packages; every package is third-party code running in a
 
 ### 6. Scheduler abuse and accidents
 
-- Schedules are created only by explicit user action, listed centrally, and disable-able in one click.
-- Occurrence claiming is idempotent; overlap and misfire policies prevent stampedes after downtime.
-- Scheduled actions run under the same timeouts, limits, and logging as interactive ones. A schedule cannot grant an app capabilities it does not already have.
+Controls (implemented Stage 5):
+
+- Schedules are created only by explicit user action, listed centrally (and per app), owner-scoped (other users get 404 on view/edit/run/delete), and disable-able in one click. Nothing runs on a schedule the user did not create.
+- Occurrence claiming is idempotent (conditional `next_run_at` advance + unique occurrence key in one transaction); overlap (`skip` default) and missed-run (`run_once` default, coalescing backlogs) policies prevent stampedes after downtime. A one-time schedule disables itself after firing.
+- Abuse limits: minimum interval 60s, at most 100 schedules per user, args capped at 16 KiB of JSON, action timeout 35s (same as interactive gateway calls), stored output capped at 64 KiB, worker response capped at 1 MiB. Scheduled actions invoke the app's own worker exactly like interactive ones; a schedule cannot grant an app capabilities it does not already have.
+- Every run — scheduled, manual, skipped, failed — is recorded with input and output/error in run history; runs interrupted by a restart are marked failed rather than left `running`. Schedule changes write audit entries.
+- Timezone data ships with the image (`tzdata`, autoupdate disabled); scheduling needs no network access.
+
+Honest limitations: schedules run with the app's full existing capabilities (including its network egress posture) at the chosen cadence; there is no per-schedule capability scoping or approval step, and run-history output is stored as returned by the action (apps should not return secrets).
 
 ### 7. Platform vulnerabilities
 

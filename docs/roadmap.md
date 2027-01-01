@@ -5,8 +5,9 @@ The product was renamed from **Bunstead** to **Spacestead** on
 name, repository, GHCR image, Elixir application/modules, Bun SDK
 package (`@spacestead/app-sdk`), environment variables
 (`SPACESTEAD_*`, with `BUNSTEAD_*` kept as aliases), and the Unraid
-template, while preserving existing `/data` installs. Stage 5 has
-not started.
+template, while preserving existing `/data` installs. Stage 5
+(scheduling) is implemented locally and awaiting CI/GHCR
+verification and its gate.
 
 Development proceeds in stages. Each stage ends at a **gate**: a demonstration of what was built, the evidence it works, the decisions needed, and explicit feedback from Andrew before the next stage begins. A stage is not done because code exists; it is done when its exit criteria are demonstrated.
 
@@ -111,21 +112,51 @@ Exit criteria: from a cold start, a user prompts for a non-trivial dashboard and
 
 Feedback needed: provider/model defaults, diff/confirmation UX, and how much autonomy the builder gets before asking.
 
-## Stage 5 — Scheduling (planned, not started)
+## Stage 5 — Scheduling (implemented locally, pending CI/GHCR verification)
 
 Goal: Muse-style schedules invoking app actions.
 
-Scope:
+Engine decision (recorded at gate entry): **purpose-built scheduler
+on SQLite** — no Oban, no Postgres. A supervised GenServer ticks
+every 15s and claims due occurrences transactionally.
 
-- Schedule definitions (one-time, interval, daily/weekly/monthly, cron), IANA timezones, enabled flag, overlap and misfire policies.
-- Occurrence claiming with idempotency keys; execution through the gateway dispatch path.
-- Run history UI: scheduled time, input, output/error, delivery status.
-- Central Schedules and Activity surfaces in the shell navigation.
-- Engine decision at gate entry: Oban (and its database requirements) vs. purpose-built scheduler on SQLite. The model in [architecture.md](architecture.md#scheduling-model) holds either way.
+Implemented:
+
+- Schedule definitions: one-time, interval (min 60s), daily, weekly,
+  monthly, and 5-field cron (`*`, lists, ranges, steps, month/weekday
+  names; Vixie day-of-month/day-of-week OR semantics), each with an
+  IANA timezone (tzdata), enabled flag, overlap policy
+  (`skip` default / `allow`), and missed-run policy
+  (`run_once` default / `skip`).
+- DST rules: nonexistent local times shift forward by the gap
+  (02:30 → 03:30 on spring-forward); ambiguous times run at the
+  first occurrence only. Monthly days a month lacks are skipped.
+- Occurrence claiming with idempotency keys: a transaction
+  conditionally advances `next_run_at` and inserts a run with a
+  unique occurrence key, so an occurrence cannot double-fire across
+  ticks or restarts. Missed occurrences coalesce per policy; a
+  one-time schedule disables itself after firing; runs stuck in
+  `running` after a restart are marked failed.
+- Execution invokes the named Bun action directly on the app worker
+  (same loopback dispatch as the gateway, no browser), async under a
+  task supervisor, with input/output/error/duration recorded
+  (output capped at 64 KiB, args at 16 KiB, 35s timeout).
+- Run history UI (scheduled time, trigger, status, input,
+  output/error) on the central Schedules page (with recent-runs
+  Activity), the app workspace Schedules tab, and each schedule's
+  edit page. Create/edit/enable/disable/delete/run-now are
+  owner-scoped; other users get 404.
+- `/health` reports `stage-5-scheduling`.
+
+Not yet demonstrated: CI/GHCR build of this stage and a real
+unattended run in the published image on Unraid. Notification/
+delivery channels (reminders) are not implemented; schedules invoke
+app actions only.
 
 Exit criteria: a daily refresh schedule fires unattended, appears in run history, does not double-fire across a container restart during its window, and can be disabled/removed from one central list.
 
-Feedback needed: schedule kinds that matter first (action refresh vs. reminders), and notification/delivery channels.
+Feedback needed: defaults (overlap skip, missed run-once, 60s minimum
+interval), and whether reminder/notification delivery should follow.
 
 ## Stage 6 — Hardening and operations
 
@@ -171,7 +202,7 @@ the surface exists in the UI, disabled and stage-labeled.
 | AI providers, model choice, budgets (both) | 4 | Implemented |
 | Security scan before publish (Lovable) | 4 | Planned |
 | Global search / command palette (both) | 4 | Planned |
-| Schedules + run history / activity (Spacestead core) | 5 | Planned |
+| Schedules + run history / activity (Spacestead core) | 5 | Implemented locally; pending CI/GHCR verification |
 | Backups, restore, export (Replit) | 2 boot snapshots → 6 UI/restore | Planned |
 | Git sync / export per app (both) | 6 | Planned |
 | Share roles viewer/editor per app (Lovable) | 6 | Planned |

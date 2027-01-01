@@ -1,6 +1,6 @@
 defmodule SpacesteadWeb.AppController do
   use SpacesteadWeb, :controller
-  alias Spacestead.{Builder, Registry, Runtime, Spaces}
+  alias Spacestead.{Builder, Registry, Runtime, Scheduling, Spaces}
 
   def index(conn, %{"space_id" => space_id}) do
     case Spaces.get_owned_space(conn.assigns.current_user, space_id) do
@@ -59,6 +59,8 @@ defmodule SpacesteadWeb.AppController do
           builder_messages: Builder.list_messages(app),
           builder_runs: Builder.list_runs(app),
           builder_run: Builder.latest_run(app),
+          schedules: Scheduling.list_schedules_for_app(app),
+          schedule_runs: Scheduling.list_runs_for_app(app),
           ai_configured: Builder.configured?(),
           ai_model: Builder.config().model
         )

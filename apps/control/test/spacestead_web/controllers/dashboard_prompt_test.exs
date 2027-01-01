@@ -17,7 +17,8 @@ defmodule SpacesteadWeb.DashboardPromptTest do
     assert body =~ "Templates"
     assert body =~ "Planned"
     assert body =~ "Schedules"
-    assert body =~ "Stage 5"
+    assert body =~ ~s(href="/schedules")
+    refute body =~ "Schedules <span"
     assert body =~ "draft project"
     assert body =~ "No AI provider configured"
   end
@@ -65,11 +66,13 @@ defmodule SpacesteadWeb.DashboardPromptTest do
     assert body =~ "AI providers"
     assert body =~ "Secrets"
     assert body =~ "Backups"
-    assert body =~ "Stage 4"
+    assert body =~ "Planned"
     assert body =~ "Stage 6"
+    assert body =~ "Schedules"
+    assert body =~ "Stage 5 · active"
   end
 
-  test "app workspace has real Stage 3 tabs, future stages labeled", %{conn: conn} do
+  test "app workspace has real tabs including Schedules (Stage 5)", %{conn: conn} do
     %{user: admin, space: space} = Fixtures.setup_admin!()
     {:ok, app} = Registry.create_app(admin, space.id, %{"name" => "Weather"})
 
@@ -82,6 +85,7 @@ defmodule SpacesteadWeb.DashboardPromptTest do
     assert body =~ "Preview"
     assert body =~ "Deploy template"
     assert body =~ "No AI provider configured"
-    assert body =~ "Stage 5"
+    assert body =~ "tab=schedules"
+    refute body =~ "Schedules <span"
   end
 end

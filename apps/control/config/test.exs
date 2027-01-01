@@ -32,3 +32,17 @@ config :phoenix,
   sort_verified_routes_query_params: true
 
 config :argon2_elixir, t_cost: 1, m_cost: 8
+
+# Stage 5 scheduler: no background ticking in tests (claim logic is
+# exercised directly), execution is synchronous, and action invocation
+# goes through a fake invoker so no Bun worker is needed.
+config :spacestead, :scheduling,
+  enabled: false,
+  tick_interval_ms: 15_000,
+  initial_delay_ms: 2_000,
+  missed_grace_seconds: 120,
+  action_timeout_ms: 35_000,
+  stale_run_after_ms: 300_000,
+  sync_execution: true
+
+config :spacestead, :schedule_invoker, Spacestead.FakeScheduleInvoker

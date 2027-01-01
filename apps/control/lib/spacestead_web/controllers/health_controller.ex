@@ -14,7 +14,7 @@ defmodule SpacesteadWeb.HealthController do
           ok: true,
           service: "spacestead",
           version: version(),
-          stage: "stage-4-builder",
+          stage: "stage-5-scheduling",
           database: "ok"
         })
 
@@ -25,7 +25,7 @@ defmodule SpacesteadWeb.HealthController do
           ok: false,
           service: "spacestead",
           version: version(),
-          stage: "stage-4-builder",
+          stage: "stage-5-scheduling",
           database: "unavailable"
         })
     end

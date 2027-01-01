@@ -1,6 +1,7 @@
 defmodule SpacesteadWeb.AppHTML do
   use SpacesteadWeb, :html
   import SpacesteadWeb.FormHelpers
+  import SpacesteadWeb.ScheduleHTML, only: [run_history: 1, schedule_form: 1, schedule_table: 1]
 
   def index(assigns) do
     ~H"""
@@ -22,7 +23,7 @@ defmodule SpacesteadWeb.AppHTML do
     """
   end
 
-  @doc "App workspace: Preview/Code/Data/Logs/Versions + AI builder chat (Stage 4); schedules Stage 5."
+  @doc "App workspace: Preview/Code/Data/Logs/Versions/Schedules + AI builder chat."
   def show(assigns) do
     ~H"""
     <Layouts.app
@@ -43,11 +44,10 @@ defmodule SpacesteadWeb.AppHTML do
 
       <div class="bs-tabs" role="tablist">
         <a
-          :for={tab <- ~w(preview code data logs versions)}
+          :for={tab <- ~w(preview code data logs versions schedules)}
           href={~p"/spaces/#{@space.id}/apps/#{@app.id}?tab=#{tab}"}
           class={"bs-tab #{if @tab == tab, do: "bs-active"}"}
         >{String.capitalize(tab)}</a>
-        <span class="bs-tab bs-off">Schedules <span class="bs-stage">Stage 5</span></span>
         <a href={~p"/spaces/#{@space.id}/apps/#{@app.id}/edit"} class="bs-tab">Settings</a>
       </div>
 
@@ -259,6 +259,42 @@ defmodule SpacesteadWeb.AppHTML do
                     </tr>
                   </tbody>
                 </table>
+              </div>
+            <% "schedules" -> %>
+              <div class="bs-card">
+                <h2 class="text-lg font-bold">Schedules for {@app.name}</h2>
+                <p class="mt-1 text-sm" style="color: var(--bs-muted)">
+                  Runs invoke an action directly on the app worker — no browser needed.
+                  Manage all schedules in one place on the <a href="/schedules" class="bs-link">Schedules page</a>.
+                </p>
+                <div class="mt-4">
+                  <.schedule_table
+                    schedules={@schedules}
+                    return_to={"/spaces/#{@space.id}/apps/#{@app.id}?tab=schedules"}
+                  />
+                </div>
+              </div>
+              <div class="bs-card mt-6">
+                <h2 class="text-lg font-bold">New schedule</h2>
+                <div class="mt-4">
+                  <.schedule_form
+                    action="/schedules"
+                    schedule={nil}
+                    changeset={nil}
+                    params={%{}}
+                    apps={nil}
+                    fixed_space={@space}
+                    fixed_app={@app}
+                    return_to={"/spaces/#{@space.id}/apps/#{@app.id}?tab=schedules"}
+                    submit_label="Create schedule"
+                  />
+                </div>
+              </div>
+              <div class="bs-card mt-6">
+                <h2 class="text-lg font-bold">Run history</h2>
+                <div class="mt-4">
+                  <.run_history runs={@schedule_runs} show_schedule={true} />
+                </div>
               </div>
             <% _ -> %>
               <div class="bs-preview-frame">

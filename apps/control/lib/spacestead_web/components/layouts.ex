@@ -29,7 +29,10 @@ defmodule SpacesteadWeb.Layouts do
       assigns
       |> assign(
         :spaces,
-        if(assigns.current_user, do: Spacestead.Spaces.list_spaces(assigns.current_user), else: [])
+        if(assigns.current_user,
+          do: Spacestead.Spaces.list_spaces(assigns.current_user),
+          else: []
+        )
       )
       |> assign(:instance_name, Spacestead.Settings.get().instance_name)
 
@@ -87,8 +90,18 @@ defmodule SpacesteadWeb.Layouts do
             active={@active == "projects"}
           />
           <.nav_item icon="hero-rectangle-group" label="Templates" stage="Planned" />
-          <.nav_item icon="hero-clock" label="Activity" stage="Stage 5" />
-          <.nav_item icon="hero-calendar-days" label="Schedules" stage="Stage 5" />
+          <.nav_item
+            href="/schedules#recent-runs"
+            icon="hero-clock"
+            label="Activity"
+            active={@active == "activity"}
+          />
+          <.nav_item
+            href="/schedules"
+            icon="hero-calendar-days"
+            label="Schedules"
+            active={@active == "schedules"}
+          />
           <%= if @current_user && @current_user.role == :admin do %>
             <.nav_item href="/admin" icon="hero-users" label="People" active={@active == "people"} />
           <% else %>
@@ -128,7 +141,7 @@ defmodule SpacesteadWeb.Layouts do
             <span class="bs-dot inline-block mr-2" style="background: var(--bs-green)"></span>Server healthy
           </p>
           <p class="text-sm mt-1" style="color: var(--bs-muted)">
-            {app_count(@spaces)} apps · Stage 4 builder
+            {app_count(@spaces)} apps · Stage 5 scheduling
           </p>
         </div>
 

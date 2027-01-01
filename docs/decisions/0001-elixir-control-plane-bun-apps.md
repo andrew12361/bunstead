@@ -34,7 +34,7 @@ Negative / accepted risks:
 
 - **Process isolation is not a hard security boundary.** Inside one container, a deliberately malicious generated app may reach more than its own directory unless filesystem/egress controls hold. Mitigations are specified in [../security.md](../security.md); the product targets trusted household users, not public multi-tenancy. Per-app containers/microVMs remain a future option if direction changes.
 - **Two runtimes to maintain.** Elixir and Bun versions, dependencies, and security updates both land in one image; CI must test the combination.
-- **Scheduler engine is an open sub-decision.** Oban is the target for job execution, but its database requirements versus a SQLite control plane must be resolved before the scheduling stage (see [../architecture.md](../architecture.md#control-plane-database)). The scheduling model is designed to survive either choice.
+- **Scheduler engine (resolved at Stage 5):** a purpose-built durable scheduler on SQLite — no Oban, no Postgres — with idempotent occurrence claiming (see [../architecture.md](../architecture.md#scheduling-model)).
 - **SDK is ours to build.** There is no compatible public SDK to reuse; the template, `defineAction`, typed client, and build conventions are Spacestead deliverables (Stage 3).
 
 ## Alternatives considered

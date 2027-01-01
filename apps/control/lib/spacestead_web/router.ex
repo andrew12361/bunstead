@@ -58,6 +58,10 @@ defmodule SpacesteadWeb.Router do
     get "/settings", DashboardController, :settings
     post "/settings", DashboardController, :update_settings
 
+    resources "/schedules", ScheduleController, except: [:show]
+    post "/schedules/:id/toggle", ScheduleController, :toggle
+    post "/schedules/:id/run", ScheduleController, :run
+
     resources "/spaces", SpaceController
     resources "/spaces/:space_id/apps", AppController
     post "/spaces/:space_id/apps/:id/deploy", AppController, :deploy

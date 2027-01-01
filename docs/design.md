@@ -50,8 +50,9 @@ prompt box, pill radius on status/stage badges. Borders are 1px
 - **Shell** (authenticated): 64px icon rail + 248px sidebar + main column
   with a topbar (title, subtitle, Invite / + New app actions). Below
   1024px the sidebar hides and the rail carries navigation.
-- **Sidebar**: product/instance name, search (disabled until Stage 4),
-  primary nav (Home, Projects, Templates, Activity, Schedules, People,
+- **Sidebar**: product/instance name, search (disabled, planned),
+  primary nav (Home, Projects, Templates [planned], Activity and
+  Schedules [real since Stage 5, linking to `/schedules`], People,
   Settings), spaces list with color dots and app counts, server-health
   card, current user with log out.
 - **Home** is prompt-first: "What do you want to build?", a large prompt

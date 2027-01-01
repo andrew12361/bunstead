@@ -108,7 +108,7 @@ defmodule SpacesteadWeb.DashboardHTML do
       current_user={@current_user}
       active="settings"
       title="Settings"
-      subtitle="Workspace, people, AI providers, secrets and backups."
+      subtitle="Workspace, people, AI providers, schedules, secrets and backups."
     >
       <div class="grid gap-5 md:grid-cols-2">
         <a href="#general" class="bs-card">
@@ -143,8 +143,15 @@ defmodule SpacesteadWeb.DashboardHTML do
         <div class="bs-card bs-off">
           <h2 class="text-xl font-bold">Secrets</h2>
           <p class="mt-1" style="color: var(--bs-muted)">Encrypted app secrets &amp; connectors</p>
-          <span class="bs-stage mt-4 inline-block">Stage 4</span>
+          <span class="bs-stage mt-4 inline-block">Planned</span>
         </div>
+        <a href="/schedules" class="bs-card">
+          <h2 class="text-xl font-bold">Schedules</h2>
+          <p class="mt-1" style="color: var(--bs-muted)">
+            Daily, interval, one-time and cron runs of app actions, with run history.
+          </p>
+          <span class="bs-pill bs-pill-deployed mt-4">Stage 5 · active</span>
+        </a>
         <div class="bs-card">
           <h2 class="text-xl font-bold">Backups</h2>
           <p class="mt-1" style="color: var(--bs-muted)">
