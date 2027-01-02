@@ -92,7 +92,7 @@ jobs:
         run: bun run build
 
   docker:
-    name: Docker image build (no push)
+    name: Docker image build + Unraid-identity smoke test (no push)
     runs-on: ubuntu-latest
     needs: [elixir, bun]
     steps:
@@ -107,6 +107,99 @@ jobs:
           context: .
           file: ./Dockerfile
           push: false
+          load: true
           tags: spacestead:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # Regression net for the packaging bugs that unit tests cannot see:
+      # booting as Unraid's 99:100 (RELEASE_TMP writability), the missing
+      # `kill` binary, and empty/short SECRET_KEY_BASE being accepted.
+      - name: Smoke test image as PUID=99 PGID=100
+        env:
+          BASE: http://127.0.0.1:4000
+        run: |
+          set -euo pipefail
+          SECRET="$(openssl rand -base64 64)"
+          JAR="$(mktemp)"
+          DATA_DIR="$PWD/ci-data"
+          mkdir -p "$DATA_DIR"
+          cleanup() { docker rm -f spacestead-ci >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+          fail() { echo "::error::$1"; docker logs spacestead-ci || true; exit 1; }
+          csrf() { grep -o 'name="_csrf_token" value="[^"]*"' | head -1 | sed 's/.*value="//; s/"$//' || true; }
+          wait_health() {
+            for i in $(seq 1 60); do
+              if curl -fsS "$BASE/health" >/dev/null 2>&1; then return 0; fi
+              sleep 2
+            done
+            fail "container did not become healthy"
+          }
+
+          echo "--- empty/short SECRET_KEY_BASE must refuse to boot"
+          for bad in "" "short" "replace-me-with-a-long-random-secret"; do
+            if out="$(timeout 60 docker run --rm -e SECRET_KEY_BASE="$bad" -e PUID=99 -e PGID=100 spacestead:ci 2>&1)"; then
+              echo "::error::container booted with SECRET_KEY_BASE='$bad'"
+              exit 1
+            fi
+            echo "$out" | grep -q "SECRET_KEY_BASE" || { echo "$out"; echo "::error::no clear SECRET_KEY_BASE error for '$bad'"; exit 1; }
+          done
+
+          echo "--- boot as Unraid nobody:users (99:100)"
+          docker run -d --name spacestead-ci \
+            -p 127.0.0.1:4000:4000 \
+            -e SECRET_KEY_BASE="$SECRET" \
+            -e PHX_HOST=127.0.0.1 \
+            -e PUID=99 -e PGID=100 \
+            -v "$DATA_DIR:/data" \
+            spacestead:ci
+          wait_health
+          curl -fsS "$BASE/health"; echo
+          [ "$(docker exec spacestead-ci stat -c %u /proc/1)" = "99" ] || fail "PID 1 is not running as uid 99"
+          docker exec spacestead-ci sh -c 'test -x /usr/bin/kill && /usr/bin/kill -l >/dev/null' \
+            || fail "kill binary missing (procps not installed)"
+
+          echo "--- first-run setup creates the admin"
+          token="$(curl -fsS -c "$JAR" "$BASE/setup" | csrf)"
+          [ -n "$token" ] || fail "no CSRF token on /setup"
+          code="$(curl -sS -o /dev/null -w '%{http_code}' -b "$JAR" -c "$JAR" \
+            --data-urlencode "_csrf_token=$token" \
+            --data-urlencode "user[display_name]=CI Admin" \
+            --data-urlencode "user[email]=ci@example.com" \
+            --data-urlencode "user[password]=ci-password-12345" \
+            --data-urlencode "user[space_name]=CI Space" \
+            "$BASE/setup")"
+          [ "$code" = "302" ] || fail "setup POST returned $code, expected 302"
+
+          echo "--- deploy the bundled template"
+          templates_html="$(curl -fsS -b "$JAR" "$BASE/templates")"
+          token="$(printf '%s' "$templates_html" | csrf)"
+          space_id="$(printf '%s' "$templates_html" | grep -o '<option value="[^"]*"' | head -1 | sed 's/.*value="//; s/"$//')"
+          [ -n "$space_id" ] || fail "no space option on /templates"
+          headers="$(curl -sS -D - -o /dev/null -b "$JAR" -c "$JAR" \
+            --data-urlencode "_csrf_token=$token" \
+            --data-urlencode "template[name]=CI Dashboard" \
+            --data-urlencode "template[space_id]=$space_id" \
+            "$BASE/templates/hello-dashboard/deploy")"
+          location="$(printf '%s' "$headers" | tr -d '\r' | grep -i '^location:' | awk '{print $2}')"
+          app_id="$(printf '%s' "$location" | sed -n 's|.*/apps/\([^/?]*\).*|\1|p')"
+          [ -n "$app_id" ] || fail "template deploy did not redirect to an app (location: $location)"
+          echo "deployed space=$space_id app=$app_id"
+
+          echo "--- POST action JSON increment (Bun worker through the gateway)"
+          increment() {
+            curl -fsS -b "$JAR" -H 'content-type: application/json' \
+              -d '{"action":"increment","args":{"by":1}}' \
+              "$BASE/apps/$space_id/$app_id/actions"
+          }
+          out="$(increment)"; echo "$out"
+          printf '%s' "$out" | grep -Eq '"count": ?1' || fail "first increment did not return count 1"
+          out="$(increment)"; echo "$out"
+          printf '%s' "$out" | grep -Eq '"count": ?2' || fail "second increment did not return count 2"
+
+          echo "--- restart: data and session survive, boot backup runs"
+          docker restart spacestead-ci >/dev/null
+          wait_health
+          out="$(increment)"; echo "$out"
+          printf '%s' "$out" | grep -Eq '"count": ?3' || fail "increment after restart did not return count 3"
+          docker logs spacestead-ci 2>&1 | tail -20
