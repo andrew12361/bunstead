@@ -51,23 +51,21 @@ defmodule SpacesteadWeb.FormHelpers do
 
   def project_card(assigns) do
     ~H"""
-    <article class="bs-card">
-      <div class="bs-project-thumb" aria-hidden="true">
-        <i style="height:22px;background:var(--bs-orange-strong)"></i>
-        <i style="height:40px;background:var(--bs-blue)"></i>
-        <i style="height:30px;background:var(--bs-green)"></i>
-        <i style="height:54px;background:var(--bs-orange-strong)"></i>
-        <i style="height:44px;background:var(--bs-blue)"></i>
+    <article class="bs-card bs-app-card">
+      <div class="bs-app-card-head">
+        <span class="bs-app-icon" aria-hidden="true">{app_initial(@app.name)}</span>
+        <span style="min-width:0">
+          <h3>{@app.name}</h3>
+          <span class="bs-app-meta">
+            {if @space_name, do: "#{@space_name} · "}/{@app.slug}{if @app.current_version,
+              do: " · #{@app.current_version}"}
+          </span>
+        </span>
       </div>
-      <h3 class="mt-4 text-lg font-bold">{@app.name}</h3>
-      <p class="text-sm mt-0.5" style="color: var(--bs-muted)">
-        {if @space_name, do: "#{@space_name} · "}/{@app.slug}{if @app.current_version,
-          do: " · #{@app.current_version}"}
-      </p>
       <p :if={@app.description} class="text-sm mt-2 line-clamp-2" style="color: var(--bs-muted)">
         {@app.description}
       </p>
-      <div class="mt-4 flex items-center justify-between">
+      <div class="bs-app-card-foot">
         <.status_pill status={@app.status} />
         <span class="flex gap-2">
           <a href={"/spaces/#{@app.space_id}/apps/#{@app.id}"} class="bs-btn bs-btn-sm">Open</a>
@@ -76,5 +74,9 @@ defmodule SpacesteadWeb.FormHelpers do
       </div>
     </article>
     """
+  end
+
+  defp app_initial(name) do
+    name |> to_string() |> String.trim() |> String.first() |> Kernel.||("A") |> String.upcase()
   end
 end

@@ -110,3 +110,69 @@ if (builderPanel?.dataset.builderActive === "true") {
 }
 const chatBox = document.getElementById("builder-messages")
 if (chatBox) chatBox.scrollTop = chatBox.scrollHeight
+
+// ---- Postman-style shell interactions (docs/design.md) ----
+// Sidebar collapse (persisted), tree filter, Ctrl/Cmd+K search,
+// builder mode segmented control, mobile chat/preview pane toggle.
+const shell = document.getElementById("bs-shell")
+if (shell && localStorage.getItem("bs-sidebar") === "collapsed") {
+  shell.classList.add("bs-collapsed")
+}
+document.getElementById("bs-collapse")?.addEventListener("click", () => {
+  const collapsed = shell.classList.toggle("bs-collapsed")
+  localStorage.setItem("bs-sidebar", collapsed ? "collapsed" : "open")
+})
+
+const treeFilter = document.getElementById("bs-tree-filter")
+treeFilter?.addEventListener("input", () => {
+  const q = treeFilter.value.trim().toLowerCase()
+  document.querySelectorAll("#bs-tree .bs-tree-space").forEach(space => {
+    const spaceMatch = (space.dataset.tree || "").toLowerCase().includes(q)
+    let anyApp = false
+    space.querySelectorAll(".bs-tree-app[data-tree]").forEach(app => {
+      const match = spaceMatch || (app.dataset.tree || "").toLowerCase().includes(q)
+      app.style.display = match ? "" : "none"
+      if (match) anyApp = true
+    })
+    space.style.display = !q || spaceMatch || anyApp ? "" : "none"
+    if (q && anyApp) space.open = true
+  })
+})
+
+document.addEventListener("keydown", event => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+    const input = document.getElementById("bs-global-search")
+    if (input && input.offsetParent !== null) {
+      event.preventDefault()
+      input.focus()
+      input.select()
+    }
+  }
+})
+
+// Close the account menu when clicking elsewhere.
+document.addEventListener("click", event => {
+  document.querySelectorAll("details.bs-account[open]").forEach(menu => {
+    if (!menu.contains(event.target)) menu.removeAttribute("open")
+  })
+})
+
+// Builder mode: keep the segmented control in sync with the radio state.
+document.querySelectorAll(".bs-mode input[type=radio]").forEach(radio => {
+  radio.addEventListener("change", () => {
+    document.querySelectorAll(".bs-mode").forEach(label => {
+      label.classList.toggle("bs-on", label.contains(radio) && radio.checked)
+    })
+  })
+})
+
+// Mobile workspace: toggle between builder chat and preview panes.
+const workspace = document.getElementById("bs-workspace")
+document.querySelectorAll("[data-pane-btn]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    if (!workspace) return
+    workspace.dataset.pane = btn.dataset.paneBtn
+    document.querySelectorAll("[data-pane-btn]").forEach(b =>
+      b.classList.toggle("bs-on", b === btn))
+  })
+})

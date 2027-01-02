@@ -23,13 +23,20 @@ defmodule SpacesteadWeb.DashboardHTML do
     >
       <form action="/prompt" method="post" id="prompt-form" class="bs-prompt">
         <.csrf_input />
+        <div class="bs-prompt-bar">
+          <span class="bs-method">BUILD</span>
+          <span>New app from a prompt</span>
+          <span class="ml-auto" style="color: var(--bs-faint)">
+            {if @ai_configured, do: "AI builder ready", else: "AI not configured"}
+          </span>
+        </div>
         <textarea
           id="prompt-body"
           name="prompt[body]"
           placeholder="Build a dashboard that tracks…"
           required
         ></textarea>
-        <div class="mt-4 flex flex-wrap items-center gap-2">
+        <div class="bs-prompt-foot flex flex-wrap items-center gap-2">
           <button
             :for={{label, seed} <- @chips}
             type="button"
@@ -51,7 +58,7 @@ defmodule SpacesteadWeb.DashboardHTML do
             <button class="bs-btn bs-btn-primary">Build →</button>
           </span>
         </div>
-        <p class="bs-hint mt-3">
+        <p class="bs-hint" style="padding: 0 16px 14px; margin-top: 0">
           <%= if @ai_configured do %>
             Submitting creates the project and the AI builder builds it on Bun
             with its own SQLite database. You can watch, edit by prompt, and roll back.
@@ -62,14 +69,14 @@ defmodule SpacesteadWeb.DashboardHTML do
         </p>
       </form>
 
-      <div class="mt-10 flex items-end justify-between">
-        <h2 class="text-2xl font-extrabold">Your projects</h2>
+      <div class="bs-section-head">
+        <h2>Your projects</h2>
         <span class="flex gap-4"><a href="/search" class="bs-link text-sm">Search</a><a
           href="/spaces"
           class="bs-link text-sm"
         >All spaces →</a></span>
       </div>
-      <div class="mt-5 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+      <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         <.project_card :for={app <- @recent_apps} app={app} space_name={app.space.name} />
         <div :if={@recent_apps == []} class="bs-card md:col-span-2 xl:col-span-3 text-center py-12">
           <p class="text-lg font-bold">No projects yet</p>
@@ -79,7 +86,9 @@ defmodule SpacesteadWeb.DashboardHTML do
         </div>
       </div>
 
-      <h2 class="mt-12 text-2xl font-extrabold">Spaces</h2>
+      <div class="bs-section-head">
+        <h2>Spaces</h2>
+      </div>
       <div class="mt-5 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         <article :for={space <- @spaces} class="bs-card">
           <h3 class="text-lg font-bold">{space.name}</h3>

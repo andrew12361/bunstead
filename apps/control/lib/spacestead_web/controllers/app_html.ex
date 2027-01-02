@@ -56,14 +56,19 @@ defmodule SpacesteadWeb.AppHTML do
         <a href={~p"/spaces/#{@space.id}/apps/#{@app.id}/edit"} class="bs-tab">Settings</a>
       </div>
 
-      <div class="mt-6 grid gap-6 xl:grid-cols-[380px_minmax(0,1fr)]">
+      <div class="bs-pane-toggle" role="group" aria-label="Workspace pane">
+        <button type="button" data-pane-btn="chat">Builder chat</button>
+        <button type="button" data-pane-btn="preview" class="bs-on">{String.capitalize(@tab)}</button>
+      </div>
+
+      <div class="bs-workspace" id="bs-workspace" data-pane="preview">
         <section
-          class="bs-card"
+          class="bs-card bs-builder bs-pane-chat"
           id="builder-panel"
           data-builder-status-url={~p"/spaces/#{@space.id}/apps/#{@app.id}/builder/status"}
           data-builder-active={@builder_run && @builder_run.status in [:queued, :running]}
         >
-          <div class="flex items-center gap-2 text-sm">
+          <div class="bs-builder-head text-sm">
             <.status_pill status={@app.status} />
             <span :if={@worker_status == :running} class="bs-pill bs-pill-deployed">Running</span>
             <span style="color: var(--bs-muted)">
@@ -137,7 +142,7 @@ defmodule SpacesteadWeb.AppHTML do
               id="builder-form"
             >
               <.csrf_input />
-              <div class="flex gap-2" role="radiogroup" aria-label="Builder mode">
+              <div class="bs-mode-group" role="radiogroup" aria-label="Builder mode">
                 <label class="bs-mode"><input type="radio" name="builder[mode]" value="plan" /> Plan</label>
                 <label class="bs-mode bs-on"><input
                   type="radio"
@@ -176,7 +181,7 @@ defmodule SpacesteadWeb.AppHTML do
           <% end %>
         </section>
 
-        <section>
+        <section class="bs-pane-main" style="min-width:0">
           <%= case @tab do %>
             <% "code" -> %>
               <div class="bs-card">
@@ -202,15 +207,11 @@ defmodule SpacesteadWeb.AppHTML do
                   {@edit_error}
                 </div>
                 <div class="mt-4 grid gap-4 md:grid-cols-[240px_minmax(0,1fr)]">
-                  <ul class="space-y-1 text-sm">
+                  <ul class="bs-filetree">
                     <li :for={f <- @files}>
                       <a
                         href={~p"/spaces/#{@space.id}/apps/#{@app.id}?tab=code&file=#{f}"}
-                        style={
-                          if @file == f,
-                            do: "color: var(--bs-orange-strong)",
-                            else: "color: var(--bs-muted)"
-                        }
+                        class={@file == f && "bs-active"}
                       >{f}</a>
                     </li>
                   </ul>
@@ -271,24 +272,26 @@ defmodule SpacesteadWeb.AppHTML do
                 <p :if={@tables == []} class="mt-3" style="color: var(--bs-muted)">
                   No tables yet — deploy and open the app to create its database.
                 </p>
-                <table :if={@tables != []} class="bs-table mt-4 w-full">
-                  <thead>
-                    <tr>
-                      <th>Table</th><th>Rows</th><th></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr :for={t <- @tables}>
-                      <td>{t.name}</td><td>{t.rows}</td>
-                      <td>
-                        <a
-                          href={~p"/spaces/#{@space.id}/apps/#{@app.id}?tab=data&table=#{t.name}"}
-                          class="bs-link"
-                        >Browse rows</a>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+                <div class="bs-table-wrap mt-4">
+                  <table :if={@tables != []} class="bs-table mt-4 w-full">
+                    <thead>
+                      <tr>
+                        <th>Table</th><th>Rows</th><th></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr :for={t <- @tables}>
+                        <td>{t.name}</td><td>{t.rows}</td>
+                        <td>
+                          <a
+                            href={~p"/spaces/#{@space.id}/apps/#{@app.id}?tab=data&table=#{t.name}"}
+                            class="bs-link"
+                          >Browse rows</a>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
 
                 <%= if @data_page do %>
                   <h3 class="mt-6 font-bold">
@@ -298,28 +301,30 @@ defmodule SpacesteadWeb.AppHTML do
                     </span>
                   </h3>
                   <div style="overflow-x:auto">
-                    <table class="bs-table mt-3 w-full" id="data-rows">
-                      <thead>
-                        <tr>
-                          <th :for={col <- @data_page.columns}>{col}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr :for={row <- @data_page.rows}>
-                          <td :for={cell <- row} style="max-width:320px;overflow-wrap:anywhere">
-                            {cell}
-                          </td>
-                        </tr>
-                        <tr :if={@data_page.rows == []}>
-                          <td
-                            colspan={max(length(@data_page.columns), 1)}
-                            style="color: var(--bs-muted)"
-                          >
-                            No rows on this page.
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
+                    <div class="bs-table-wrap mt-4">
+                      <table class="bs-table mt-3 w-full" id="data-rows">
+                        <thead>
+                          <tr>
+                            <th :for={col <- @data_page.columns}>{col}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr :for={row <- @data_page.rows}>
+                            <td :for={cell <- row} style="max-width:320px;overflow-wrap:anywhere">
+                              {cell}
+                            </td>
+                          </tr>
+                          <tr :if={@data_page.rows == []}>
+                            <td
+                              colspan={max(length(@data_page.columns), 1)}
+                              style="color: var(--bs-muted)"
+                            >
+                              No rows on this page.
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                   <div class="mt-4 flex gap-2">
                     <a
@@ -371,7 +376,7 @@ defmodule SpacesteadWeb.AppHTML do
                 </p>
               </div>
               <div class="bs-log">
-                <span style="color: var(--bs-orange-strong);font-weight:700">Worker logs</span><br />
+                <div class="bs-console-head">Console · Worker logs</div>
                 <span :if={@logs == []}>[worker] not started yet — open Preview to start on demand</span>
                 <span :for={line <- @logs}>{line}<br /></span>
               </div>
@@ -381,44 +386,50 @@ defmodule SpacesteadWeb.AppHTML do
                 <p :if={@versions == []} class="mt-3" style="color: var(--bs-muted)">
                   No versions yet. Deploy the template to create v1.
                 </p>
-                <table :if={@versions != []} class="bs-table mt-4 w-full">
-                  <thead>
-                    <tr>
-                      <th>Version</th><th>Status</th><th>Checksum</th><th></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr :for={v <- @versions}>
-                      <td>v{v.version}</td>
-                      <td>
-                        <.status_pill status={v.status} /><span
-                          :if={v.error}
-                          style="color: var(--bs-red)"
-                        >{v.error}</span>
-                      </td>
-                      <td style="color: var(--bs-muted)">
-                        {v.checksum && String.slice(v.checksum, 0, 12)}
-                        <span :if={v.manifest["summary"]} class="block text-xs">{v.manifest["summary"]}</span>
-                        <span :if={v.manifest["diff_summary"]} class="block text-xs">{v.manifest[
-                          "diff_summary"
-                        ]}</span>
-                        <span :if={v.manifest["security_scan"]} class="block text-xs">
-                          scan: {v.manifest["security_scan"]["status"]}
-                        </span>
-                      </td>
-                      <td>
-                        <form
-                          :if={v.status in [:ready, :deployed] && (!@version || @version.id != v.id)}
-                          action={~p"/spaces/#{@space.id}/apps/#{@app.id}/versions/#{v.id}/deploy"}
-                          method="post"
-                        >
-                          <.csrf_input /><button class="bs-btn bs-btn-sm">Deploy / rollback</button>
-                        </form>
-                        <span :if={@version && @version.id == v.id} style="color: var(--bs-green)">Current</span>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+                <div class="bs-table-wrap mt-4">
+                  <table :if={@versions != []} class="bs-table mt-4 w-full">
+                    <thead>
+                      <tr>
+                        <th>Version</th><th>Status</th><th>Checksum</th><th></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr :for={v <- @versions}>
+                        <td>v{v.version}</td>
+                        <td>
+                          <.status_pill status={v.status} /><span
+                            :if={v.error}
+                            style="color: var(--bs-red)"
+                          >{v.error}</span>
+                        </td>
+                        <td style="color: var(--bs-muted)">
+                          {v.checksum && String.slice(v.checksum, 0, 12)}
+                          <span :if={v.manifest["summary"]} class="block text-xs">{v.manifest[
+                            "summary"
+                          ]}</span>
+                          <span :if={v.manifest["diff_summary"]} class="block text-xs">{v.manifest[
+                            "diff_summary"
+                          ]}</span>
+                          <span :if={v.manifest["security_scan"]} class="block text-xs">
+                            scan: {v.manifest["security_scan"]["status"]}
+                          </span>
+                        </td>
+                        <td>
+                          <form
+                            :if={
+                              v.status in [:ready, :deployed] && (!@version || @version.id != v.id)
+                            }
+                            action={~p"/spaces/#{@space.id}/apps/#{@app.id}/versions/#{v.id}/deploy"}
+                            method="post"
+                          >
+                            <.csrf_input /><button class="bs-btn bs-btn-sm">Deploy / rollback</button>
+                          </form>
+                          <span :if={@version && @version.id == v.id} style="color: var(--bs-green)">Current</span>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
             <% "security" -> %>
               <div class="bs-card">
@@ -431,20 +442,22 @@ defmodule SpacesteadWeb.AppHTML do
                   Pattern matching, not a sandbox: app code runs as a Bun process inside
                   this container.
                 </p>
-                <table class="bs-table mt-4 w-full" id="security-scan">
-                  <thead>
-                    <tr>
-                      <th>Check</th><th>Status</th><th>Detail</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr :for={check <- @scan.checks}>
-                      <td>{check.name}</td>
-                      <td><span class="bs-pill">{check.status}</span></td>
-                      <td style="overflow-wrap:anywhere">{check.detail}</td>
-                    </tr>
-                  </tbody>
-                </table>
+                <div class="bs-table-wrap mt-4">
+                  <table class="bs-table mt-4 w-full" id="security-scan">
+                    <thead>
+                      <tr>
+                        <th>Check</th><th>Status</th><th>Detail</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr :for={check <- @scan.checks}>
+                        <td>{check.name}</td>
+                        <td><span class="bs-pill">{check.status}</span></td>
+                        <td style="overflow-wrap:anywhere">{check.detail}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
                 <p class="mt-3 text-sm" style="color: var(--bs-muted)">
                   Egress hosts referenced: {if @scan.egress_hosts == [],
                     do: "none",
@@ -460,21 +473,23 @@ defmodule SpacesteadWeb.AppHTML do
                   control plane; the memory cap, when set, is an OS virtual-memory limit
                   (ulimit -v), not a cgroup/RSS cap.
                 </p>
-                <table class="bs-table mt-4 w-full" id="resource-limits">
-                  <thead>
-                    <tr>
-                      <th>Limit</th><th>Value</th><th>Set via</th><th>Source</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr :for={limit <- @limits}>
-                      <td>{limit.label}</td>
-                      <td>{limit.value} {limit.unit}</td>
-                      <td><code>{limit.env}</code></td>
-                      <td>{limit.source}</td>
-                    </tr>
-                  </tbody>
-                </table>
+                <div class="bs-table-wrap mt-4">
+                  <table class="bs-table mt-4 w-full" id="resource-limits">
+                    <thead>
+                      <tr>
+                        <th>Limit</th><th>Value</th><th>Set via</th><th>Source</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr :for={limit <- @limits}>
+                        <td>{limit.label}</td>
+                        <td>{limit.value} {limit.unit}</td>
+                        <td><code>{limit.env}</code></td>
+                        <td>{limit.source}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
             <% "schedules" -> %>
               <div class="bs-card">
@@ -516,7 +531,7 @@ defmodule SpacesteadWeb.AppHTML do
               <div class="bs-preview-frame">
                 <div class="bs-preview-bar">
                   <i></i><i></i><i></i>
-                  <span class="ml-2">/apps/{@app.slug}{if @version,
+                  <span class="bs-url">/apps/{@app.slug}{if @version,
                     do: " · v#{@version.version}",
                     else: " — not deployed"}</span>
                   <a
@@ -547,7 +562,7 @@ defmodule SpacesteadWeb.AppHTML do
                 </div>
               </div>
               <div class="bs-log mt-5">
-                <span style="color: var(--bs-orange-strong);font-weight:700">Logs</span><br />
+                <div class="bs-console-head">Console · worker</div>
                 <span :if={@logs == []}>[worker] {if @version,
                   do: "starts on demand when the app is opened",
                   else: "not deployed"}</span>
@@ -631,7 +646,7 @@ defmodule SpacesteadWeb.AppHTML do
     <Layouts.app
       flash={@flash}
       current_user={@current_user}
-      active="projects"
+      active="templates"
       title="Template gallery"
       subtitle="Bundled templates you can deploy as a new app"
     >

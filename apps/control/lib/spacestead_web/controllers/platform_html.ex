@@ -136,34 +136,36 @@ defmodule SpacesteadWeb.PlatformHTML do
         <div :if={@secrets == []} class="mt-5" style="color: var(--bs-muted)">
           No secrets for this app yet.
         </div>
-        <table :if={@secrets != []} class="bs-table mt-5">
-          <thead>
-            <tr>
-              <th>Name</th><th>Value</th><th>Updated</th><th></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr :for={secret <- @secrets}>
-              <td><code>SPACESTEAD_SECRET_{secret.name}</code></td>
-              <td>{Secrets.masked(secret)}</td>
-              <td>{format_utc(secret.updated_at)}</td>
-              <td>
-                <form
-                  action={~p"/spaces/#{@space.id}/apps/#{@app.id}/secrets/#{secret.id}/delete"}
-                  method="post"
-                >
-                  <.csrf_input />
-                  <button
-                    class="bs-btn bs-btn-sm bs-btn-danger"
-                    onclick={"return confirm('Delete secret #{secret.name}? The app will lose it on next start.')"}
+        <div class="bs-table-wrap mt-4">
+          <table :if={@secrets != []} class="bs-table mt-5">
+            <thead>
+              <tr>
+                <th>Name</th><th>Value</th><th>Updated</th><th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr :for={secret <- @secrets}>
+                <td><code>SPACESTEAD_SECRET_{secret.name}</code></td>
+                <td>{Secrets.masked(secret)}</td>
+                <td>{format_utc(secret.updated_at)}</td>
+                <td>
+                  <form
+                    action={~p"/spaces/#{@space.id}/apps/#{@app.id}/secrets/#{secret.id}/delete"}
+                    method="post"
                   >
-                    Delete
-                  </button>
-                </form>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+                    <.csrf_input />
+                    <button
+                      class="bs-btn bs-btn-sm bs-btn-danger"
+                      onclick={"return confirm('Delete secret #{secret.name}? The app will lose it on next start.')"}
+                    >
+                      Delete
+                    </button>
+                  </form>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section class="bs-card mt-8 max-w-3xl">
@@ -244,30 +246,32 @@ defmodule SpacesteadWeb.PlatformHTML do
         <div :if={@snapshots == []} class="mt-5" style="color: var(--bs-muted)">
           No snapshots yet.
         </div>
-        <table :if={@snapshots != []} class="bs-table mt-5">
-          <thead>
-            <tr>
-              <th>Snapshot</th><th>Kind</th><th>Size</th><th>Created (UTC)</th><th></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr :for={snapshot <- @snapshots}>
-              <td><code>{snapshot.name}</code></td>
-              <td>{snapshot.kind}</td>
-              <td>{Platform.format_bytes(snapshot.bytes)}</td>
-              <td>{format_utc(snapshot.modified_at)}</td>
-              <td>
-                <a
-                  :if={@admin?}
-                  href={~p"/settings/backups/#{snapshot.name}/download"}
-                  class="bs-btn bs-btn-sm"
-                >
-                  Download
-                </a>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="bs-table-wrap mt-4">
+          <table :if={@snapshots != []} class="bs-table mt-5">
+            <thead>
+              <tr>
+                <th>Snapshot</th><th>Kind</th><th>Size</th><th>Created (UTC)</th><th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr :for={snapshot <- @snapshots}>
+                <td><code>{snapshot.name}</code></td>
+                <td>{snapshot.kind}</td>
+                <td>{Platform.format_bytes(snapshot.bytes)}</td>
+                <td>{format_utc(snapshot.modified_at)}</td>
+                <td>
+                  <a
+                    :if={@admin?}
+                    href={~p"/settings/backups/#{snapshot.name}/download"}
+                    class="bs-btn bs-btn-sm"
+                  >
+                    Download
+                  </a>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section class="bs-card mt-8 max-w-3xl">
@@ -378,32 +382,34 @@ defmodule SpacesteadWeb.PlatformHTML do
 
       <section class="bs-card mt-8 max-w-3xl">
         <h2 class="text-xl font-bold">Health &amp; storage</h2>
-        <table class="bs-table mt-4">
-          <tbody>
-            <tr>
-              <td>Version</td><td>{@summary.version}</td>
-            </tr>
-            <tr>
-              <td>Control database</td>
-              <td>
-                {if @summary.database_ok?, do: "ok", else: "unavailable"} · {Platform.format_bytes(
-                  @summary.control_db_bytes
-                )}
-              </td>
-            </tr>
-            <tr>
-              <td>Per-app databases (total)</td>
-              <td>{Platform.format_bytes(@summary.app_dbs_bytes)}</td>
-            </tr>
-            <tr>
-              <td>Uptime</td><td>{format_uptime(@summary.uptime_seconds)}</td>
-            </tr>
-            <tr>
-              <td>Health endpoint</td>
-              <td><a href="/health" class="bs-link">/health</a></td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="bs-table-wrap mt-4">
+          <table class="bs-table mt-4">
+            <tbody>
+              <tr>
+                <td>Version</td><td>{@summary.version}</td>
+              </tr>
+              <tr>
+                <td>Control database</td>
+                <td>
+                  {if @summary.database_ok?, do: "ok", else: "unavailable"} · {Platform.format_bytes(
+                    @summary.control_db_bytes
+                  )}
+                </td>
+              </tr>
+              <tr>
+                <td>Per-app databases (total)</td>
+                <td>{Platform.format_bytes(@summary.app_dbs_bytes)}</td>
+              </tr>
+              <tr>
+                <td>Uptime</td><td>{format_uptime(@summary.uptime_seconds)}</td>
+              </tr>
+              <tr>
+                <td>Health endpoint</td>
+                <td><a href="/health" class="bs-link">/health</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
         <div :if={@summary.workers.workers != []} class="mt-5">
           <h3 class="font-bold">Running workers</h3>
           <ul class="mt-2 text-sm">
