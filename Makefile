@@ -2,7 +2,7 @@
 # (see .tool-versions; `asdf install` or `mise install` if you use them).
 
 CONTROL := apps/control
-BUN_PACKAGES := packages/app-sdk packages/runner examples/hello-dashboard
+BUN_PACKAGES := packages/app-sdk packages/runner examples/hello-dashboard examples/household-dashboard examples/kanban-board examples/habit-tracker examples/expense-tracker examples/homelab-monitor
 IMAGE ?= spacestead:dev
 
 .PHONY: help setup test test-elixir test-bun format dev dev-runner docker-build docker-run clean

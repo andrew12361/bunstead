@@ -12,7 +12,7 @@ defmodule Spacestead.Runtime do
   def current_version(%App{current_version_id: id}), do: Repo.get(AppVersion, id)
 
   @doc "Build a new version from the bundled template and deploy it."
-  def deploy_template(app) do
+  def deploy_template(app, template_id \\ "hello-dashboard") do
     next =
       (Repo.one(from v in AppVersion, where: v.app_id == ^app.id, select: max(v.version)) || 0) +
         1
@@ -22,7 +22,7 @@ defmodule Spacestead.Runtime do
       |> AppVersion.changeset(%{version: next, status: :building})
       |> Repo.insert()
 
-    case build_safely(fn -> Builder.build_from_template(app, version) end) do
+    case build_safely(fn -> Builder.build_from_template(app, version, template_id) end) do
       {:ok, attrs} ->
         attrs = put_scan(attrs, app, version)
 

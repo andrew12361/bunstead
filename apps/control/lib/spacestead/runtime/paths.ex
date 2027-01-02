@@ -64,7 +64,18 @@ defmodule Spacestead.Runtime.Paths do
   defp env("SPACESTEAD_" <> rest = name),
     do: System.get_env(name) || System.get_env("BUNSTEAD_" <> rest)
 
-  def template_dir, do: first_existing("examples/hello-dashboard", :template_dir)
+  def template_dir, do: template_dir("hello-dashboard")
+
+  @doc "Bundled template/example directory for a template id."
+  def template_dir(id) when is_binary(id) do
+    # Ids come from the fixed catalog; still refuse anything path-like.
+    if Regex.match?(~r/^[a-z0-9][a-z0-9-]*$/, id) do
+      first_existing("examples/" <> id, :template_dir)
+    else
+      first_existing("examples/hello-dashboard", :template_dir)
+    end
+  end
+
   def sdk_dir, do: first_existing("packages/app-sdk", :sdk_dir)
 
   def runner_path do

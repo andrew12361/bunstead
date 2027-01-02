@@ -514,8 +514,28 @@ defmodule Spacestead.WorkspaceTest do
   end
 
   test "template gallery lists bundled template and deploys it", %{user: user, space: space} do
-    assert [%{id: "hello-dashboard", available: true, files: files}] = Import.templates()
-    assert "server/actions.ts" in files
+    templates = Import.templates()
+    ids = Enum.map(templates, & &1.id)
+
+    assert ids == [
+             "household-dashboard",
+             "kanban-board",
+             "habit-tracker",
+             "expense-tracker",
+             "homelab-monitor",
+             "hello-dashboard"
+           ]
+
+    assert Enum.all?(templates, & &1.available)
+    assert Enum.all?(templates, & &1.preview?)
+    hello = Enum.find(templates, &(&1.id == "hello-dashboard"))
+    assert "server/actions.ts" in hello.files
+
+    # Every tile picture is a real JPEG screenshot of the app.
+    for template <- templates do
+      assert <<0xFF, 0xD8, _::binary>> =
+               Spacestead.Workspace.Templates.preview_bytes(template.id)
+    end
 
     assert {:ok, app, version} =
              Import.deploy_template(user, space.id, "hello-dashboard", "From Template")
@@ -525,6 +545,26 @@ defmodule Spacestead.WorkspaceTest do
     Worker.stop(app.id)
 
     assert {:error, _} = Import.deploy_template(user, space.id, "nope", "X")
+  end
+
+  test "default apps deploy with thumbnail; habit tracker seeds its schedule", %{
+    user: user,
+    space: space
+  } do
+    for template <- Spacestead.Workspace.Templates.defaults() do
+      assert {:ok, app, version} =
+               Import.deploy_template(user, space.id, template.id, template.name)
+
+      assert version.status == :deployed
+      assert version.manifest["template"] == template.id
+      assert app.description == template.description
+
+      assert {<<0xFF, 0xD8, _::binary>>, "image/jpeg"} = Spacestead.Thumbnails.for_app(app)
+      Worker.stop(app.id)
+    end
+
+    schedules = Spacestead.Scheduling.list_schedules(user)
+    assert [%{name: "Daily habit rollover", action_name: "rollDay", kind: :daily}] = schedules
   end
 
   test "limits resolve from config, env, defaults; memory wrap only when set" do

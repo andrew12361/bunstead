@@ -656,12 +656,29 @@ defmodule SpacesteadWeb.AppHTML do
       current_user={@current_user}
       active="templates"
       title="Template gallery"
-      subtitle="Bundled templates you can deploy as a new app"
+      subtitle="Five default showcase apps plus the starter — deploy any of them in one click, demo data included"
     >
       <div class="grid gap-5 md:grid-cols-2">
-        <section :for={template <- @templates} class="bs-card" id={"template-#{template.id}"}>
+        <section
+          :for={template <- @templates}
+          class="bs-card bs-app-card"
+          id={"template-#{template.id}"}
+        >
+          <span class="bs-app-thumb-wrap">
+            <img
+              src={"/templates/#{template.id}/preview.jpg"}
+              alt={"Screenshot of #{template.name}"}
+              class="bs-app-thumb"
+              loading="lazy"
+              onerror="this.closest('.bs-app-thumb-wrap').remove()"
+            />
+          </span>
           <h2 class="text-lg font-bold">{template.name}</h2>
+          <p class="text-sm" style="color: var(--bs-muted)">{template.tagline}</p>
           <p class="mt-2 text-sm" style="color: var(--bs-muted)">{template.description}</p>
+          <span class="mt-3 flex flex-wrap gap-1">
+            <span :for={f <- template.features} class="bs-pill">{f}</span>
+          </span>
           <p :if={!template.available} class="mt-2 text-sm" style="color: var(--bs-red)">
             Template files not found on this server.
           </p>

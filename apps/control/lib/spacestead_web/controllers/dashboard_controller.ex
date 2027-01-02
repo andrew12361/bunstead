@@ -8,6 +8,7 @@ defmodule SpacesteadWeb.DashboardController do
     render(conn, :home,
       spaces: Spaces.list_spaces(user),
       recent_apps: Registry.list_recent_apps(user, 9),
+      default_templates: Spacestead.Workspace.Templates.list() |> Enum.filter(& &1.default?),
       settings: Settings.get(),
       ai_configured: Builder.configured?()
     )

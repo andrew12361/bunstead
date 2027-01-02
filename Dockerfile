@@ -36,7 +36,7 @@ COPY examples ./examples
 # Install and build each package. node_modules is kept: the runner and
 # example bundles treat zod as external, so it must ship in the image.
 RUN set -eux; \
-    for dir in packages/app-sdk packages/runner examples/hello-dashboard; do \
+    for dir in packages/app-sdk packages/runner examples/hello-dashboard examples/household-dashboard examples/kanban-board examples/habit-tracker examples/expense-tracker examples/homelab-monitor; do \
       cd "/build/${dir}"; \
       bun install --frozen-lockfile; \
       bun run build; \

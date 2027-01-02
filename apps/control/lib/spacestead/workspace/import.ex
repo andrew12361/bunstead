@@ -238,43 +238,50 @@ defmodule Spacestead.Workspace.Import do
 
   # --- template gallery ---
 
-  @doc "Bundled templates available to deploy (currently the hello dashboard)."
-  def templates do
-    dir = Paths.template_dir()
+  alias Spacestead.Workspace.Templates
 
-    [
-      %{
-        id: "hello-dashboard",
-        name: "Hello Dashboard",
-        description:
-          "Starter dashboard with a counter action, SQLite persistence, and the full React + TypeScript app contract. The same template new apps deploy.",
-        path: dir,
-        available: File.dir?(dir),
-        files:
-          if(File.dir?(dir),
-            do: Spacestead.Runtime.Builder.list_files(dir) |> Enum.sort(),
-            else: []
-          )
-      }
-    ]
-  end
+  @doc "Bundled templates available to deploy (5 defaults + hello starter)."
+  def templates, do: Templates.list()
 
-  @doc "Create an app in an owned space from a bundled template and deploy it."
+  @doc """
+  Create an app in an owned space from a bundled template and deploy
+  it. Templates may declare a seed schedule (habit tracker daily
+  rollover); it is created after a successful deploy, best-effort.
+  """
   def deploy_template(user, space_id, template_id, name) do
+    template = Templates.get(template_id)
+
     cond do
       is_nil(Spaces.get_owned_space(user, space_id)) ->
         {:error, :not_found}
 
-      not Enum.any?(templates(), &(&1.id == template_id and &1.available)) ->
+      is_nil(template) or not File.dir?(Paths.template_dir(template_id)) ->
         {:error, "Unknown or unavailable template: #{template_id}"}
 
       true ->
-        with {:ok, app} <- Registry.create_app(user, space_id, %{"name" => name}) do
-          case Runtime.deploy_template(app) do
-            {:ok, app, version} -> {:ok, app, version}
-            {:error, version} -> {:ok, app, version}
+        attrs = %{"name" => name, "description" => template.description}
+
+        with {:ok, app} <- Registry.create_app(user, space_id, attrs) do
+          case Runtime.deploy_template(app, template_id) do
+            {:ok, app, version} ->
+              seed_schedule(user, space_id, app, template)
+              {:ok, app, version}
+
+            {:error, version} ->
+              {:ok, app, version}
           end
         end
     end
+  end
+
+  defp seed_schedule(_user, _space_id, _app, %{schedule: nil}), do: :ok
+
+  defp seed_schedule(user, space_id, app, %{schedule: attrs}) do
+    case Spacestead.Scheduling.create_schedule(user, space_id, app.id, attrs) do
+      {:ok, _schedule} -> :ok
+      {:error, _} -> :ok
+    end
+  rescue
+    _ -> :ok
   end
 end

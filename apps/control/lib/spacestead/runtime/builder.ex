@@ -6,23 +6,23 @@ defmodule Spacestead.Runtime.Builder do
   """
   alias Spacestead.Runtime.{Env, Limits, Paths, Validation}
 
-  @exclude ~w(dist .git node_modules test)
+  @exclude ~w(dist .git node_modules test preview.jpg preview.jpg.b64)
 
-  def build_from_template(app, version) do
+  def build_from_template(app, version, template_id \\ "hello-dashboard") do
     source = Paths.source_dir(app.id, version.version)
     dist = Paths.dist_dir(app.id, version.version)
+    template_dir = Paths.template_dir(template_id)
 
-    with :ok <- copy_template(source),
+    with :ok <- copy_tree(template_dir, source),
          {:ok, log} <- run_build(source, dist) do
       {:ok,
        %{
          source_path: source,
          checksum: checksum(source),
          manifest: %{
-           "template" => "hello-dashboard",
+           "template" => template_id,
            "client" => "dist/client/index.html",
-           "server" => "dist/server/actions.js",
-           "actions" => ["getDashboard", "increment"]
+           "server" => "dist/server/actions.js"
          },
          build_log: log
        }}
@@ -82,8 +82,6 @@ defmodule Spacestead.Runtime.Builder do
     e -> {:error, "Writing generated files failed: #{Exception.message(e)}"}
   end
 
-  defp copy_template(source), do: copy_tree(Paths.template_dir(), source)
-
   defp copy_tree(from, source) do
     if File.dir?(from) do
       File.rm_rf!(source)
@@ -98,9 +96,11 @@ defmodule Spacestead.Runtime.Builder do
 
       # Share the template's installed dependencies (react/zod/SDK) via a
       # symlink instead of copying node_modules into every version.
-      template_modules = Path.join(Paths.template_dir(), "node_modules")
+      template_modules =
+        [Path.join(from, "node_modules"), Path.join(Paths.template_dir(), "node_modules")]
+        |> Enum.find(&File.dir?/1)
 
-      if File.dir?(template_modules) and
+      if template_modules &&
            not File.exists?(Path.join(source, "node_modules")) do
         File.ln_s!(template_modules, Path.join(source, "node_modules"))
       end

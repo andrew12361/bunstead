@@ -81,9 +81,45 @@ defmodule SpacesteadWeb.DashboardHTML do
         <div :if={@recent_apps == []} class="bs-card md:col-span-2 xl:col-span-3 text-center py-12">
           <p class="text-lg font-bold">No projects yet</p>
           <p class="mt-1" style="color: var(--bs-muted)">
-            Describe one above, or register an app manually in a space.
+            Describe one above, or start from a default app below — each one
+            deploys in one click with demo data.
           </p>
         </div>
+      </div>
+
+      <div class="bs-section-head">
+        <h2>Default apps</h2>
+        <a href="/templates" class="bs-link text-sm">Template gallery →</a>
+      </div>
+      <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        <article :for={template <- @default_templates} class="bs-card bs-app-card">
+          <a href={"/templates#template-#{template.id}"} class="bs-app-thumb-wrap">
+            <img
+              src={"/templates/#{template.id}/preview.jpg"}
+              alt={"Screenshot of #{template.name}"}
+              class="bs-app-thumb"
+              loading="lazy"
+              onerror="this.closest('.bs-app-thumb-wrap').remove()"
+            />
+          </a>
+          <div class="bs-app-card-head">
+            <span style="min-width:0">
+              <h3>{template.name}</h3>
+              <span class="bs-app-meta">{template.tagline}</span>
+            </span>
+          </div>
+          <p class="text-sm mt-2 line-clamp-2" style="color: var(--bs-muted)">
+            {template.description}
+          </p>
+          <div class="bs-app-card-foot">
+            <span class="flex flex-wrap gap-1">
+              <span :for={f <- template.features} class="bs-pill">{f}</span>
+            </span>
+            <a href={"/templates#template-#{template.id}"} class="bs-btn bs-btn-sm bs-btn-primary">
+              Deploy
+            </a>
+          </div>
+        </article>
       </div>
 
       <div class="bs-section-head">

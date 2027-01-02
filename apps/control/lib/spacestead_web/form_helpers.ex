@@ -52,6 +52,19 @@ defmodule SpacesteadWeb.FormHelpers do
   def project_card(assigns) do
     ~H"""
     <article class="bs-card bs-app-card">
+      <a
+        href={"/spaces/#{@app.space_id}/apps/#{@app.id}"}
+        class="bs-app-thumb-wrap"
+        aria-label={"Open #{@app.name}"}
+      >
+        <img
+          src={"/spaces/#{@app.space_id}/apps/#{@app.id}/thumbnail.jpg"}
+          alt={"Screenshot of #{@app.name}"}
+          class="bs-app-thumb"
+          loading="lazy"
+          onerror="this.closest('.bs-app-thumb-wrap').remove()"
+        />
+      </a>
       <div class="bs-app-card-head">
         <span class="bs-app-icon" aria-hidden="true">{app_initial(@app.name)}</span>
         <span style="min-width:0">

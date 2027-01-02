@@ -46,6 +46,7 @@ Stage 1 proved the packaging path end to end, and Stage 2 adds the multi-user co
 - Product, architecture, security, design, and roadmap documentation (this repository's `docs/`).
 
 - Scheduling (Stage 5): purpose-built SQLite scheduler (no Oban/Postgres) claiming occurrences idempotently and invoking Bun actions directly, with overlap/missed-run policies, DST-correct timezones, run history on the Schedules page and per-app tab, and optional per-schedule notification webhooks (delivery status recorded separately from execution).
+- Default showcase apps: five bundled apps deployable in one click from Home / Template gallery, each with seeded demo data and a real screenshot tile — Household Dashboard (actions + SQLite aggregates), Kanban Board (CRUD + forms), Habit Tracker (scheduling; seeds a daily rollover schedule), Expense Tracker (aggregation + CSV export), Homelab Monitor (per-app secrets + refresh checks, simulated demo data labeled). Plus the hello-dashboard starter.
 - Platform surfaces (Stage 6 pass): owner-scoped global search (`/search`); per-app secrets encrypted at rest and injected into the worker environment as `SPACESTEAD_SECRET_<NAME>` (Settings → Secrets); app export as a ZIP of source + `app.db` without secrets; Backups page (boot + manual `VACUUM INTO` snapshots, admin download, documented manual restore); audit log UI; System page with counts, storage and worker status.
 
 Each stage ends at a feedback gate before the next begins. The [roadmap](docs/roadmap.md) defines what "done" means at each gate so progress claims stay checkable.

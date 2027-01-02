@@ -70,7 +70,9 @@ defmodule SpacesteadWeb.Router do
     # Declared before the app resources so "import" is not captured as
     # an app id by `resources "/spaces/:space_id/apps"`.
     get "/templates", AppController, :templates
+    get "/templates/:template_id/preview.jpg", AppController, :template_preview
     post "/templates/:template_id/deploy", AppController, :deploy_template
+    get "/spaces/:space_id/apps/:id/thumbnail.jpg", AppController, :thumbnail
     get "/spaces/:space_id/apps/import", AppController, :import_form
     post "/spaces/:space_id/apps/import", AppController, :import_app
     post "/spaces/:space_id/apps/:id/code", AppController, :save_code

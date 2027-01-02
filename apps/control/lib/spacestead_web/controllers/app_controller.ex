@@ -220,6 +220,35 @@ defmodule SpacesteadWeb.AppController do
     |> Enum.map_join("; ", fn {field, msgs} -> "#{field} #{Enum.join(msgs, ", ")}" end)
   end
 
+  @doc "Real screenshot preview for a bundled template tile."
+  def template_preview(conn, %{"template_id" => template_id}) do
+    case Spacestead.Workspace.Templates.preview_bytes(template_id) do
+      nil -> not_found(conn)
+      bytes -> send_tile(conn, bytes, "image/jpeg")
+    end
+  end
+
+  @doc "Tile picture for an owned app (captured or template screenshot)."
+  def thumbnail(conn, %{"space_id" => space_id, "id" => id}) do
+    case Registry.get_owned_app(conn.assigns.current_user, space_id, id) do
+      nil ->
+        not_found(conn)
+
+      {_space, app} ->
+        case Spacestead.Thumbnails.for_app(app) do
+          nil -> not_found(conn)
+          {bytes, type} -> send_tile(conn, bytes, type)
+        end
+    end
+  end
+
+  defp send_tile(conn, bytes, type) do
+    conn
+    |> put_resp_content_type(type)
+    |> put_resp_header("cache-control", "private, max-age=3600")
+    |> send_resp(200, bytes)
+  end
+
   @doc "Bundled template gallery."
   def templates(conn, _params) do
     render(conn, :templates,
@@ -279,7 +308,13 @@ defmodule SpacesteadWeb.AppController do
         not_found(conn)
 
       {_space, app} ->
-        case Runtime.deploy_template(app) do
+        template_id =
+          case Runtime.current_version(app) do
+            %{manifest: %{"template" => id}} when is_binary(id) -> id
+            _ -> "hello-dashboard"
+          end
+
+        case Runtime.deploy_template(app, template_id) do
           {:ok, _app, version} ->
             conn
             |> put_flash(
