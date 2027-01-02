@@ -10,9 +10,7 @@ defmodule Spacestead.Runtime.Worker do
   the container user (see docs/security.md).
   """
   use GenServer
-  alias Spacestead.Runtime.Paths
-
-  @max_restarts 5
+  alias Spacestead.Runtime.{Limits, Paths}
   @max_log_lines 200
 
   def child_spec(arg) do
@@ -31,18 +29,10 @@ defmodule Spacestead.Runtime.Worker do
         GenServer.call(pid, {:ensure_version, version}, 30_000)
 
       [] ->
-        case DynamicSupervisor.start_child(
-               Spacestead.Runtime.WorkerSupervisor,
-               {__MODULE__, %{app: app, version: version}}
-             ) do
-          {:ok, pid} ->
-            GenServer.call(pid, :await_ready, 30_000)
-
-          {:error, {:already_started, pid}} ->
-            GenServer.call(pid, {:ensure_version, version}, 30_000)
-
-          other ->
-            other
+        if Limits.worker_limit_reached?() do
+          {:error, :worker_limit}
+        else
+          start_worker(app, version)
         end
     end
   catch
@@ -52,6 +42,17 @@ defmodule Spacestead.Runtime.Worker do
       ensure_started(app, version, retries - 1)
   end
 
+  defp start_worker(app, version) do
+    case DynamicSupervisor.start_child(
+           Spacestead.Runtime.WorkerSupervisor,
+           {__MODULE__, %{app: app, version: version}}
+         ) do
+      {:ok, pid} -> GenServer.call(pid, :await_ready, 30_000)
+      {:error, {:already_started, pid}} -> GenServer.call(pid, {:ensure_version, version}, 30_000)
+      other -> other
+    end
+  end
+
   def status(app_id) do
     case Registry.lookup(Spacestead.Runtime.Registry, app_id) do
       [{pid, _}] -> GenServer.call(pid, :status)
@@ -59,6 +60,20 @@ defmodule Spacestead.Runtime.Worker do
     end
   catch
     :exit, _ -> :stopped
+  end
+
+  @doc "Status + restart-budget usage for the workspace Logs/Security tabs."
+  def info(app_id) do
+    case Registry.lookup(Spacestead.Runtime.Registry, app_id) do
+      [{pid, _}] ->
+        GenServer.call(pid, :info)
+
+      [] ->
+        %{status: :stopped, restarts: 0, max_restarts: Limits.get(:max_restarts), version: nil}
+    end
+  catch
+    :exit, _ ->
+      %{status: :stopped, restarts: 0, max_restarts: Limits.get(:max_restarts), version: nil}
   end
 
   def logs(app_id) do
@@ -139,6 +154,18 @@ defmodule Spacestead.Runtime.Worker do
   end
 
   def handle_call(:status, _from, state), do: {:reply, state.status, state}
+
+  def handle_call(:info, _from, state) do
+    info = %{
+      status: state.status,
+      restarts: state.restarts,
+      max_restarts: Limits.get(:max_restarts),
+      version: state.version && state.version.version
+    }
+
+    {:reply, info, state}
+  end
+
   def handle_call(:logs, _from, state), do: {:reply, Enum.reverse(state.logs), state}
   def handle_call(:port, _from, state), do: {:reply, state.port, state}
 
@@ -154,7 +181,7 @@ defmodule Spacestead.Runtime.Worker do
   def handle_info({port, {:exit_status, code}}, %{os_port: port} = state) do
     state = add_log(state, "[worker] runner exited (#{code})")
 
-    if state.restarts < @max_restarts do
+    if state.restarts < Limits.get(:max_restarts) do
       backoff = min(30_000, 500 * Integer.pow(2, state.restarts))
       Process.send_after(self(), :respawn, backoff)
       {:noreply, %{state | status: :restarting, os_port: nil, restarts: state.restarts + 1}}
@@ -209,16 +236,19 @@ defmodule Spacestead.Runtime.Worker do
   defp command(state, port) do
     case Keyword.get(Paths.config(), :worker_command) do
       {exe, args} ->
-        {exe, args, [{"PORT", Integer.to_string(port)}]}
+        {exe, args,
+         [{"PORT", Integer.to_string(port)}] ++
+           Spacestead.Secrets.worker_env(state.app.id)}
 
       _ ->
-        env = [
-          {"APP_MODULE", Paths.server_module(state.app.id, state.version.version)},
-          {"APP_DB_PATH", Paths.db_path(state.app.id)},
-          {"APP_ID", state.app.id},
-          {"HOST", "127.0.0.1"},
-          {"PORT", Integer.to_string(port)}
-        ]
+        env =
+          [
+            {"APP_MODULE", Paths.server_module(state.app.id, state.version.version)},
+            {"APP_DB_PATH", Paths.db_path(state.app.id)},
+            {"APP_ID", state.app.id},
+            {"HOST", "127.0.0.1"},
+            {"PORT", Integer.to_string(port)}
+          ] ++ Spacestead.Secrets.worker_env(state.app.id)
 
         {Paths.bun_path(), [Paths.runner_path()], env}
     end
@@ -253,7 +283,7 @@ defmodule Spacestead.Runtime.Worker do
 
   defp touch_idle(state) do
     if state.idle_timer, do: Process.cancel_timer(state.idle_timer)
-    idle = Keyword.get(Paths.config(), :idle_timeout_ms, 15 * 60 * 1000)
+    idle = Limits.get(:idle_timeout_ms)
     %{state | idle_timer: Process.send_after(self(), :idle_stop, idle)}
   end
 

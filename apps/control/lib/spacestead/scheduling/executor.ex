@@ -9,7 +9,7 @@ defmodule Spacestead.Scheduling.Executor do
 
   alias Spacestead.Registry.App
   alias Spacestead.Repo
-  alias Spacestead.Scheduling.{Schedule, ScheduleRun}
+  alias Spacestead.Scheduling.{Schedule, ScheduleRun, Webhook}
 
   @max_output_bytes 65_536
   @max_error_chars 4_000
@@ -56,32 +56,37 @@ defmodule Spacestead.Scheduling.Executor do
 
       duration = System.monotonic_time(:millisecond) - started
 
-      case result do
-        {:ok, output} ->
-          update_run!(run, %{
-            status: :succeeded,
-            output_json: cap_output(output),
-            error: nil,
-            finished_at: now(),
-            duration_ms: duration
-          })
+      finished =
+        case result do
+          {:ok, output} ->
+            update_run!(run, %{
+              status: :succeeded,
+              output_json: cap_output(output),
+              error: nil,
+              finished_at: now(),
+              duration_ms: duration
+            })
 
-        {:error, message} ->
-          update_run!(run, %{
-            status: :failed,
-            error: message |> to_string() |> String.slice(0, @max_error_chars),
-            finished_at: now(),
-            duration_ms: duration
-          })
+          {:error, message} ->
+            update_run!(run, %{
+              status: :failed,
+              error: message |> to_string() |> String.slice(0, @max_error_chars),
+              finished_at: now(),
+              duration_ms: duration
+            })
 
-        other ->
-          update_run!(run, %{
-            status: :failed,
-            error: "Invoker returned unexpected result: #{inspect(other)}",
-            finished_at: now(),
-            duration_ms: duration
-          })
-      end
+          other ->
+            update_run!(run, %{
+              status: :failed,
+              error: "Invoker returned unexpected result: #{inspect(other)}",
+              finished_at: now(),
+              duration_ms: duration
+            })
+        end
+
+      # Notification delivery is recorded separately and never changes
+      # the execution outcome above.
+      Webhook.deliver(schedule, finished)
     end
   rescue
     e ->

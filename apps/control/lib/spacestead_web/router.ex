@@ -62,6 +62,16 @@ defmodule SpacesteadWeb.Router do
     post "/schedules/:id/toggle", ScheduleController, :toggle
     post "/schedules/:id/run", ScheduleController, :run
 
+    # --- workspace/builder routes (code edit, ZIP import, templates) ---
+    # Declared before the app resources so "import" is not captured as
+    # an app id by `resources "/spaces/:space_id/apps"`.
+    get "/templates", AppController, :templates
+    post "/templates/:template_id/deploy", AppController, :deploy_template
+    get "/spaces/:space_id/apps/import", AppController, :import_form
+    post "/spaces/:space_id/apps/import", AppController, :import_app
+    post "/spaces/:space_id/apps/:id/code", AppController, :save_code
+    # --- end workspace/builder routes ---
+
     resources "/spaces", SpaceController
     resources "/spaces/:space_id/apps", AppController
     post "/spaces/:space_id/apps/:id/deploy", AppController, :deploy
@@ -72,6 +82,24 @@ defmodule SpacesteadWeb.Router do
     post "/settings/ai", DashboardController, :update_ai_settings
     post "/settings/ai/test", DashboardController, :test_ai_connection
     post "/spaces/:space_id/apps/:id/versions/:version_id/deploy", AppController, :deploy_version
+
+    # --- platform gaps (search/secrets/export/backups/audit/system) ---
+    get "/search", PlatformController, :search
+    get "/settings/secrets", PlatformController, :secrets_hub
+    get "/settings/backups", PlatformController, :backups
+    post "/settings/backups", PlatformController, :create_backup
+    get "/settings/backups/:name/download", PlatformController, :download_backup
+    get "/settings/audit", PlatformController, :audit
+    get "/settings/system", PlatformController, :system
+    get "/spaces/:space_id/apps/:id/secrets", PlatformController, :app_secrets
+    post "/spaces/:space_id/apps/:id/secrets", PlatformController, :put_secret
+
+    post "/spaces/:space_id/apps/:id/secrets/:secret_id/delete",
+         PlatformController,
+         :delete_secret
+
+    get "/spaces/:space_id/apps/:id/export", PlatformController, :export_app
+    # --- end platform gaps ---
   end
 
   scope "/", SpacesteadWeb do

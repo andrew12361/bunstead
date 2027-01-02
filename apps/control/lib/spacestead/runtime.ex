@@ -24,6 +24,8 @@ defmodule Spacestead.Runtime do
 
     case Builder.build_from_template(app, version) do
       {:ok, attrs} ->
+        attrs = put_scan(attrs, app, version)
+
         {:ok, version} =
           version
           |> AppVersion.changeset(Map.merge(attrs, %{status: :ready}))
@@ -47,7 +49,7 @@ defmodule Spacestead.Runtime do
   (confirm-before-deploy), leaving a ready version.
   """
   def create_generated_version(app, files, opts \\ []) do
-    base_version = current_version(app)
+    base_version = Keyword.get(opts, :base_version, current_version(app))
 
     base_source =
       if base_version,
@@ -63,10 +65,16 @@ defmodule Spacestead.Runtime do
       |> AppVersion.changeset(%{version: next, status: :building})
       |> Repo.insert()
 
-    manifest = %{"builder_run_id" => opts[:builder_run_id], "summary" => opts[:summary]}
+    manifest =
+      Map.merge(
+        %{"builder_run_id" => opts[:builder_run_id], "summary" => opts[:summary]},
+        Keyword.get(opts, :manifest, %{})
+      )
 
     case Builder.build_from_files(app, version, base_source, files, manifest) do
       {:ok, attrs} ->
+        attrs = put_scan(attrs, app, version)
+
         {:ok, version} =
           version
           |> AppVersion.changeset(Map.merge(attrs, %{status: :ready}))
@@ -130,7 +138,27 @@ defmodule Spacestead.Runtime do
   end
 
   def worker_status(app), do: Worker.status(app.id)
+  def worker_info(app), do: Worker.info(app.id)
   def worker_logs(app), do: Worker.logs(app.id)
+
+  # Warning gate: every built version records a security scan of its
+  # staged source in the manifest. It never blocks deploy by itself;
+  # the workspace surfaces it (Security tab + flash on publish).
+  defp put_scan(attrs, app, version) do
+    scan =
+      Spacestead.Workspace.SecurityScan.scan_dir(Paths.source_dir(app.id, version.version))
+
+    manifest =
+      Map.put(
+        attrs.manifest || %{},
+        "security_scan",
+        Spacestead.Workspace.SecurityScan.manifest_summary(scan)
+      )
+
+    Map.put(attrs, :manifest, manifest)
+  rescue
+    _ -> attrs
+  end
 
   @doc "Read-only per-app SQLite table list with row counts."
   def data_tables(app) do
@@ -168,15 +196,31 @@ defmodule Spacestead.Runtime do
     _ -> []
   end
 
-  @doc "Source files of a version (read-only Code tab)."
+  @doc """
+  Version whose source the Code tab shows/edits: the deployed version,
+  else the newest version with staged source (so a failed build/import
+  can be fixed by hand), else nil (template).
+  """
+  def base_version(app) do
+    current_version(app) ||
+      Enum.find(list_versions(app), fn v ->
+        File.dir?(Paths.source_dir(app.id, v.version))
+      end)
+  end
+
+  def source_dir(_app, nil), do: Paths.template_dir()
+  def source_dir(app, version), do: Paths.source_dir(app.id, version.version)
+
+  @doc "Source files of a version (nil version = bundled template)."
   def source_files(app, version) do
-    if version,
-      do: Builder.list_files(Paths.source_dir(app.id, version.version)) |> Enum.sort(),
-      else: []
+    app
+    |> source_dir(version)
+    |> Builder.list_files()
+    |> Enum.sort()
   end
 
   def read_source(app, version, relative) do
-    base = Paths.source_dir(app.id, version.version)
+    base = source_dir(app, version)
 
     with path when is_binary(path) <- Paths.safe_join(base, relative),
          true <- File.regular?(path),

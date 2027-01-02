@@ -4,7 +4,7 @@ defmodule Spacestead.Runtime.Builder do
   builds client + server with Bun. Synchronous with a timeout; failures
   mark the version failed and keep the previous deployed version serving.
   """
-  alias Spacestead.Runtime.Paths
+  alias Spacestead.Runtime.{Limits, Paths, Validation}
 
   @exclude ~w(dist .git node_modules test)
 
@@ -113,16 +113,29 @@ defmodule Spacestead.Runtime.Builder do
     e -> {:error, "Source copy failed: #{Exception.message(e)}"}
   end
 
+  # Build, then run the typecheck + smoke validation gates before the
+  # version can be marked ready. With an injected stub `build_fun`
+  # (tests) only explicitly injected gates run — the stub dist is not a
+  # real bundle, so real gates would be meaningless; that is logged.
   defp run_build(source, dist) do
-    case Keyword.get(Paths.config(), :build_fun) do
-      fun when is_function(fun, 2) -> fun.(source, dist)
-      _ -> bun_build(source, dist)
+    {result, mode} =
+      case Keyword.get(Paths.config(), :build_fun) do
+        fun when is_function(fun, 2) -> {fun.(source, dist), :injected_only}
+        _ -> {bun_build(source, dist), :real}
+      end
+
+    with {:ok, log} <- result,
+         {:ok, gate_log} <- Validation.validate(source, dist, mode) do
+      {:ok, log <> gate_log}
+    else
+      {:error, message, log} -> {:error, message, log}
+      {:error, message} -> {:error, message, ""}
     end
   end
 
   defp bun_build(source, dist) do
     bun = Paths.bun_path()
-    timeout = Keyword.get(Paths.config(), :build_timeout_ms, 120_000)
+    timeout = Limits.get(:build_timeout_ms)
     File.mkdir_p!(dist)
 
     commands = [

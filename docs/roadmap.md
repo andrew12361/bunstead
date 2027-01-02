@@ -6,8 +6,11 @@ name, repository, GHCR image, Elixir application/modules, Bun SDK
 package (`@spacestead/app-sdk`), environment variables
 (`SPACESTEAD_*`, with `BUNSTEAD_*` kept as aliases), and the Unraid
 template, while preserving existing `/data` installs. Stage 5
-(scheduling) is implemented locally and awaiting CI/GHCR
-verification and its gate.
+(scheduling) is implemented and CI/GHCR verified. A Stage 6
+platform pass (search, per-app secrets, app export, backups UI,
+audit log UI, system page, schedule webhooks) is implemented
+locally; see [blueprint-gap-analysis.md](blueprint-gap-analysis.md)
+for what was added and what is deliberately documented out.
 
 Development proceeds in stages. Each stage ends at a **gate**: a demonstration of what was built, the evidence it works, the decisions needed, and explicit feedback from Andrew before the next stage begins. A stage is not done because code exists; it is done when its exit criteria are demonstrated.
 
@@ -103,16 +106,16 @@ Implemented:
 - Confirmation policy: auto-deploy by default with rollback available;
   admin toggle for confirm-before-deploy.
 
-Still planned within/after Stage 4 (not implemented): hand-editing source
-in the Code tab, templates/ZIP import, per-app secrets/connectors,
-global search/command palette, security scan before publish, typecheck/
-smoke-action validation beyond the Bun build + static checks.
+Still planned within/after Stage 4 (not implemented): connectors,
+security scan before publish, typecheck/smoke-action validation
+beyond the Bun build + static checks. (Per-app secrets and global
+search were added in the Stage 6 platform pass.)
 
 Exit criteria: from a cold start, a user prompts for a non-trivial dashboard and gets a working deployed app; a follow-up prompt edits it; a deliberately broken generation fails validation without taking down the previous version; rollback works.
 
 Feedback needed: provider/model defaults, diff/confirmation UX, and how much autonomy the builder gets before asking.
 
-## Stage 5 — Scheduling (implemented locally, pending CI/GHCR verification)
+## Stage 5 — Scheduling (implemented, CI/GHCR verified)
 
 Goal: Muse-style schedules invoking app actions.
 
@@ -147,30 +150,50 @@ Implemented:
   edit page. Create/edit/enable/disable/delete/run-now are
   owner-scoped; other users get 404.
 - `/health` reports `stage-5-scheduling`.
-
-Not yet demonstrated: CI/GHCR build of this stage and a real
-unattended run in the published image on Unraid. Notification/
-delivery channels (reminders) are not implemented; schedules invoke
-app actions only.
+- CI/GHCR verification of this stage is complete. Notification
+  delivery arrived in the Stage 6 platform pass as an optional
+  per-schedule webhook (POST JSON on run success/failure, delivery
+  status recorded separately from execution); schedules still invoke
+  app actions only — there is no reminder/agent-task kind.
 
 Exit criteria: a daily refresh schedule fires unattended, appears in run history, does not double-fire across a container restart during its window, and can be disabled/removed from one central list.
 
 Feedback needed: defaults (overlap skip, missed run-once, 60s minimum
 interval), and whether reminder/notification delivery should follow.
 
-## Stage 6 — Hardening and operations
+## Stage 6 — Hardening and operations (in progress)
 
 Goal: trustworthy daily-driver status for a household.
 
-Scope:
+Implemented in the platform pass (locally; gate pending):
 
-- Consistent backup snapshot command/endpoint; documented and tested restore,
-  with a Backups settings UI (Stage 2 ships boot-time snapshots only).
-- App export (source + database, no secrets) and Git sync/export per app.
-- Share roles per space/app (viewer/editor) beyond per-user spaces.
-- Metrics and richer observability; audit log UI.
+- Backups settings UI: list boot + manual snapshots, create a
+  consistent snapshot now (`VACUUM INTO`), admin-only download, and
+  a documented manual restore procedure (no fake one-click restore
+  of the live control database). Snapshots cover the control
+  database only; full restore is the whole `/data` volume.
+- App export: owner-scoped ZIP of current-version source + `app.db`
+  + manifest, never secrets. (Git sync/export per app remains planned;
+  ZIP import is a separate workspace pass.)
+- Audit log UI (`/settings/audit`, admin sees all, members their
+  own, paginated) and a System page (`/settings/system`: counts,
+  database sizes, worker status, health). No metrics time series /
+  Prometheus exposition yet.
+- Global search (`/search`, owner-scoped spaces/apps/schedules).
+- Per-app secrets: AES-GCM encrypted at rest, masked write-only UI,
+  injected to the worker env as `SPACESTEAD_SECRET_<NAME>`, audited.
+- Schedule notification webhooks (see Stage 5 above).
+
+Still planned / documented out of the minimum (rationale in
+[blueprint-gap-analysis.md](blueprint-gap-analysis.md)):
+
+- Share roles per space/app (viewer/editor) — deferred: it touches
+  authorization in spaces, registry, gateway, builder, schedules,
+  secrets and export, and needs its own careful pass + gate.
+- Git sync/export per app; metrics time series.
 - Resource-limit tuning, egress enforcement review, dependency allowlist process.
 - Upgrade/downgrade documentation; release notes discipline; multi-arch images if warranted.
+- Demonstrated restore onto a clean install (exit criterion below).
 
 Exit criteria: backup taken from a running instance restores onto a clean install with apps, data, schedules, and users intact; the security document's controls are each either implemented or explicitly listed as limitations.
 
@@ -198,15 +221,15 @@ the surface exists in the UI, disabled and stage-labeled.
 | Code editor / source inspection (both) | 3 read-only, 4 edit | Read-only implemented; edit planned |
 | Versions, checkpoints, rollback (both) | 3 deploy/rollback, 4 history UI | Implemented (versions tab) |
 | Templates / import code (both) | 3 bundled template, 4 import | Template deploy implemented; import planned |
-| Secrets & connectors (Replit) | 4 | Planned (provider key encryption implemented) |
+| Secrets & connectors (Replit) | 4 → 6 platform pass | Per-app secrets implemented; connectors planned |
 | AI providers, model choice, budgets (both) | 4 | Implemented |
 | Security scan before publish (Lovable) | 4 | Planned |
-| Global search / command palette (both) | 4 | Planned |
-| Schedules + run history / activity (Spacestead core) | 5 | Implemented locally; pending CI/GHCR verification |
-| Backups, restore, export (Replit) | 2 boot snapshots → 6 UI/restore | Planned |
+| Global search / command palette (both) | 6 platform pass | Search implemented (`/search`); command palette planned |
+| Schedules + run history / activity (Spacestead core) | 5 | Implemented, CI/GHCR verified; webhook delivery added in Stage 6 pass |
+| Backups, restore, export (Replit) | 2 boot snapshots → 6 | Backups UI + manual snapshot/download + app ZIP export implemented; restore is a documented manual procedure |
 | Git sync / export per app (both) | 6 | Planned |
 | Share roles viewer/editor per app (Lovable) | 6 | Planned |
-| Audit log (Replit) | 6 | Planned |
+| Audit log (Replit) | 6 platform pass | Implemented (`/settings/audit`) |
 | Custom domains / public hosting (both) | Beyond 6 | Uncommitted |
 | Real-time collaboration (Replit) | Beyond 6 | Uncommitted |
 | Mobile apps (Lovable) | Beyond 6 | Uncommitted |

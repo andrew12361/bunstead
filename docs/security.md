@@ -2,7 +2,7 @@
 
 Spacestead runs AI-generated code on a home server. That is the product, and it is also the risk. This document states the threat model plainly so design and marketing claims never outrun it.
 
-**Stage note:** Stages 2–5 implement invite-only accounts, Argon2 password hashing, revocable hashed session tokens, login lockout/rate limiting, owner-scoped authorization, the Bun runtime/gateway, the AI builder, and scheduling (Stage 5 implemented locally, pending CI/GHCR verification). Andrew approved the Stage 3 defaults: egress allow-all for the trusted household, 15-minute idle worker stop, and the `defineAction`/Zod/`ctx.db()` SDK contract. Controls below marked planned are requirements, not current behavior.
+**Stage note:** Stages 2–5 implement invite-only accounts, Argon2 password hashing, revocable hashed session tokens, login lockout/rate limiting, owner-scoped authorization, the Bun runtime/gateway, the AI builder, scheduling (Stage 5, CI/GHCR verified), and the Stage 6 platform pass (per-app secrets, app export, backups/audit/system surfaces, schedule webhooks; implemented locally). Andrew approved the Stage 3 defaults: egress allow-all for the trusted household, 15-minute idle worker stop, and the `defineAction`/Zod/`ctx.db()` SDK contract. Controls below marked planned are requirements, not current behavior.
 
 ## Trust assumptions
 
@@ -50,8 +50,9 @@ Controls (Stages 2–3):
 
 ### 4. Secrets
 
-- Provider API keys and app secrets are stored encrypted at rest under `/data/secrets`, with the encryption key supplied via environment variable or a key file outside the backup set — and the restore implications documented (a backup without the key cannot decrypt secrets; that is a feature, but it must not surprise the owner).
-- Secrets are granted to apps explicitly, per app, and injected at invocation time — never written into app source, version directories, or exports.
+- The provider API key and per-app secrets (Stage 6 pass) are stored AES-256-GCM encrypted in the control database, with keys derived from `SECRET_KEY_BASE` (domain-separated per use). Changing `SECRET_KEY_BASE` makes stored values undecryptable — re-enter them; a database backup alone cannot decrypt them, which is a feature, but it must not surprise the owner.
+- App secrets are granted explicitly, per app, by the owner (Settings → Secrets), are write-only/masked in the UI, and are injected into that app's worker environment at spawn time as `SPACESTEAD_SECRET_<NAME>` — never written into app source, version directories, or exports. Changing a secret stops the worker so it respawns with the new value. Secret create/update/delete writes an audit entry (name only, never the value).
+- Honest limitation: a worker can read its own environment, so an app's generated code can exfiltrate that app's own secrets (egress is allow-all for the trusted household). Secrets for other apps and the provider key are not in the worker environment, but process isolation is not a sandbox (see §1).
 - Logs and run history redact secret values; builder prompts never contain other apps' secrets.
 
 ### 5. Dependency supply chain
@@ -74,6 +75,8 @@ Controls (implemented Stage 5):
 
 Honest limitations: schedules run with the app's full existing capabilities (including its network egress posture) at the chosen cadence; there is no per-schedule capability scoping or approval step, and run-history output is stored as returned by the action (apps should not return secrets).
 
+Notification webhooks (Stage 6 pass): a schedule owner may set an http(s) webhook URL that the control plane POSTs a JSON run summary to after each finished run (5s timeout, no redirect following, delivery status recorded separately). Private/LAN addresses are deliberately allowed — notifying a home-automation endpoint is the point — which means a trusted schedule owner can make the control plane POST to LAN services (an SSRF-shaped capability, accepted for the trusted-household model and one more reason not to invite untrusted users). The payload contains the run output/error, so point webhooks only at endpoints trusted with that data.
+
 ### 7. Platform vulnerabilities
 
 - Phoenix and Bun are kept current through image rebuilds; dependency updates are part of release hygiene, checked manually rather than by an always-on watcher unless the owner asks.
@@ -85,10 +88,10 @@ Honest limitations: schedules run with the app's full existing capabilities (inc
 Security includes not losing the data.
 
 - **What to back up:** the entire `/data` volume. It contains the control database, every app's versions and database, and encrypted secrets.
-- **Consistency:** SQLite databases must be snapshotted consistently (WAL checkpoint or the SQLite backup API), not copied mid-write. Spacestead will provide a backup command/endpoint that produces a consistent snapshot archive (planned, Stage 6); until then, stop the container before copying `/data`.
-- **Encryption key:** if secrets encryption uses an external key, back it up separately from `/data`. Losing it means re-entering provider keys and app secrets after restore.
-- **Restore:** fresh container + restored `/data` + same environment variables. Restore must be tested, not assumed: the Stage 6 gate includes a demonstrated restore on a clean install.
-- **Exports:** a single app can be exported (source + database, without secrets) for inspection or migration. Export is a user right, not an admin favor.
+- **Consistency:** control-database snapshots (boot-time, newest 5, plus manual snapshots from Settings → Backups) are made with SQLite `VACUUM INTO`, a consistent copy safe under WAL. A snapshot covers the control database only — not app source or per-app databases — so it complements, and does not replace, backing up `/data`. Snapshot create/download is admin-only and audited; stop the container before copying the raw `/data` volume.
+- **Encryption key:** stored keys/secrets decrypt only with the original `SECRET_KEY_BASE`. Back it up separately from `/data`; losing it means re-entering the provider key and app secrets after restore.
+- **Restore:** documented manual procedure on the Backups page (stop container, replace the control database with the snapshot, remove `-wal`/`-shm` sidecars, restart with the same `SECRET_KEY_BASE`), or fresh container + restored `/data` + same environment for a full restore. There is deliberately no one-click restore of the live database. Restore must be tested, not assumed: the Stage 6 gate includes a demonstrated restore on a clean install.
+- **Exports:** a single app can be exported by its owner as a ZIP (current-version source + `app.db` + manifest, without secrets) for inspection or migration. Export is a user right, not an admin favor.
 
 ## Disclosure and expectations
 

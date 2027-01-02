@@ -29,7 +29,7 @@ defmodule SpacesteadWeb.SpaceHTML do
           </div>
         </article>
         <a href="/spaces/new" class="bs-card text-center py-10" style="color: var(--bs-muted)">
-          <span class="text-2xl font-bold" style="color: var(--bs-yellow)">+</span>
+          <span class="text-2xl font-bold" style="color: var(--bs-orange-strong)">+</span>
           <span class="block mt-1 font-semibold">New space</span>
         </a>
       </div>

@@ -1,13 +1,13 @@
 defmodule SpacesteadWeb.Layouts do
   @moduledoc """
   Spacestead shell layouts. Design language: docs/design.md
-  (dark, dense, IDE-like; icon rail + sidebar + topbar).
+  (white + orange on warm cream; icon rail + sidebar + topbar).
   """
   use SpacesteadWeb, :html
 
   embed_templates "layouts/*"
 
-  @space_colors ["#ffe165", "#277dff", "#4ade80", "#ff6b6b", "#c084fc"]
+  @space_colors ["#dd6b20", "#2f855a", "#b7791f", "#9b2c2c", "#6b46c1"]
 
   @doc """
   Authenticated app shell: icon rail, sidebar navigation, topbar.
@@ -39,7 +39,7 @@ defmodule SpacesteadWeb.Layouts do
     ~H"""
     <div class="bs-shell">
       <div class="bs-rail">
-        <a href="/" class="bs-logo" aria-label="Spacestead home">B</a>
+        <a href="/" class="bs-logo" aria-label="Spacestead home">S</a>
         <a href="/" class={["bs-rail-link", @active == "home" && "bs-active"]} title="Home">
           <.icon name="hero-home" class="size-6" />
         </a>
@@ -50,9 +50,13 @@ defmodule SpacesteadWeb.Layouts do
         >
           <.icon name="hero-squares-2x2" class="size-6" />
         </a>
-        <span class="bs-rail-off" title="Templates — planned">
+        <a
+          href="/templates"
+          class={["bs-rail-link", @active == "templates" && "bs-active"]}
+          title="Templates"
+        >
           <.icon name="hero-rectangle-group" class="size-6" />
-        </span>
+        </a>
         <a
           :if={@current_user && @current_user.role == :admin}
           href="/admin"
@@ -72,15 +76,15 @@ defmodule SpacesteadWeb.Layouts do
 
       <aside class="bs-sidebar">
         <div>
-          <p class="text-[22px] font-extrabold leading-tight">Spacestead</p>
+          <p class="text-[22px] font-extrabold leading-tight">
+            <span style="color: var(--bs-orange-bright); font-size: 0.55em; vertical-align: 0.35em">●</span>
+            Spacestead
+          </p>
           <p class="text-sm" style="color: var(--bs-muted)">{@instance_name}</p>
         </div>
-        <input
-          class="bs-search"
-          placeholder="Search — planned"
-          disabled
-          title="Search is planned"
-        />
+        <form action="/search" method="get">
+          <input class="bs-search" name="q" placeholder="Search spaces, apps, schedules" />
+        </form>
         <nav>
           <.nav_item href="/" icon="hero-home" label="Home" active={@active == "home"} />
           <.nav_item
@@ -89,7 +93,12 @@ defmodule SpacesteadWeb.Layouts do
             label="Projects"
             active={@active == "projects"}
           />
-          <.nav_item icon="hero-rectangle-group" label="Templates" stage="Planned" />
+          <.nav_item
+            href="/templates"
+            icon="hero-rectangle-group"
+            label="Templates"
+            active={@active == "templates"}
+          />
           <.nav_item
             href="/schedules#recent-runs"
             icon="hero-clock"
@@ -205,7 +214,7 @@ defmodule SpacesteadWeb.Layouts do
     ~H"""
     <div class="bs-auth">
       <section class="bs-auth-brand">
-        <span class="bs-logo" style="width:48px;height:48px;font-size:26px;border-radius:13px">B</span>
+        <span class="bs-logo" style="width:48px;height:48px;font-size:26px;border-radius:13px">S</span>
         <h2 class="mt-14 text-[44px] font-extrabold leading-[1.12] tracking-tight">
           Your homestead<br />for AI-built apps.
         </h2>
@@ -215,7 +224,7 @@ defmodule SpacesteadWeb.Layouts do
           <p class="bs-check"><b>✓</b> Versions, schedules, backups built in</p>
           <p class="bs-check"><b>✓</b> Invite-only household accounts</p>
         </div>
-        <div class="bs-card mt-auto" style="background: var(--bs-panel-2)">
+        <div class="bs-card mt-auto">
           <p class="font-bold" style="color: var(--bs-green)">
             <span class="bs-dot inline-block mr-2" style="background: var(--bs-green)"></span>Server healthy
           </p>

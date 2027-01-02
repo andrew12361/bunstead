@@ -1,6 +1,6 @@
 # Spacestead architecture
 
-This document describes the chosen architecture and the planned design. Stage 2 implements accounts/sessions/spaces/registry; Stage 3 the Bun runtime; Stage 4 the AI builder; Stage 5 scheduling (implemented locally, pending CI/GHCR verification); components marked **planned** do not exist yet. See [roadmap.md](roadmap.md) for sequencing and [ADR 0001](decisions/0001-elixir-control-plane-bun-apps.md) for the decision record.
+This document describes the chosen architecture and the planned design. Stage 2 implements accounts/sessions/spaces/registry; Stage 3 the Bun runtime; Stage 4 the AI builder; Stage 5 scheduling (implemented, CI/GHCR verified); a Stage 6 platform pass adds search, per-app secrets, app export, backups/audit/system surfaces and schedule webhooks (implemented locally). Components marked **planned** do not exist yet. See [blueprint-gap-analysis.md](blueprint-gap-analysis.md). See [roadmap.md](roadmap.md) for sequencing and [ADR 0001](decisions/0001-elixir-control-plane-bun-apps.md) for the decision record.
 
 ## Overview
 
@@ -42,8 +42,8 @@ Responsibilities, in stage order:
 2. **Stage 2 (implemented):** user accounts, sessions, spaces, first-run setup, app registry metadata.
 3. **Stage 3 (implemented):** action gateway, Bun worker supervision (on-demand start, health check, capped-backoff restart, 15-minute idle stop), immutable versions under `$SPACESTEAD_DATA_DIR/apps/<app-id>/versions/<n>/{source,dist}` with `app.db` outside versions, template build/deploy/rollback, read-only Code/Data tabs, worker Logs tab.
 4. **Stage 4 (implemented):** AI builder orchestration — provider abstraction (Anthropic, OpenAI, OpenAI-compatible/local), encrypted provider key, budget/usage tracking, Plan/Build/Chat runs, structured file-operation validation, repair loop, diffs, audit entries.
-5. **Stage 5 (implemented locally):** purpose-built SQLite scheduler — schedule definitions, idempotent occurrence claiming, direct Bun action invocation, run history.
-6. **Stage 6:** backup/restore tooling, metrics, audit log surfaces.
+5. **Stage 5 (implemented):** purpose-built SQLite scheduler — schedule definitions, idempotent occurrence claiming, direct Bun action invocation, run history.
+6. **Stage 6 (in progress; platform pass implemented locally):** global search (`/search`), per-app secrets, app ZIP export, Backups UI (manual snapshots + documented manual restore), audit log UI, System page, schedule notification webhooks. Share roles, Git sync, metrics time series and harder isolation remain planned/documented out.
 
 The control plane is hand-written, reviewed code. AI never generates control-plane code at runtime.
 
@@ -148,6 +148,7 @@ Schedules are first-class control-plane records, not cron entries inside apps. I
 - **Execution:** claimed and manual runs share one executor path, async under a task supervisor: ensure the Bun worker, POST `{action, args}` to loopback `/actions` with a request id and 35s timeout. Run-now is an explicit user action (works when disabled, bypasses overlap). Runs left `running` by a restart are marked failed by stale-run recovery.
 - **Run history:** every occurrence records scheduled time, trigger (scheduled/manual), status (`running`/`succeeded`/`failed`/`skipped`), start/finish, duration, input, and output (capped 64 KiB) or error. Visible on the central Schedules page (recent runs = Activity), the app Schedules tab, and each schedule's edit page.
 - **User control:** schedules are listed centrally and per app, can be edited/disabled/removed/run now, are owner-scoped (other users get 404), capped at 100 per user, and are never created without an explicit user action. Create/update/enable/disable/delete/run-now write audit entries.
+- **Notification delivery (Stage 6 pass):** a schedule may carry an optional `webhook_url`; after a run succeeds or fails, the executor POSTs a JSON summary (5s timeout, redirects not followed) and records delivery status/code/error/time on the run row, separate from execution status. Skipped runs do not notify. LAN endpoints are deliberately allowed (trusted household); see security.md.
 
 ## AI provider abstraction
 
@@ -162,13 +163,20 @@ Implemented in Stage 4:
 - **Modes:** Plan returns a plan with no file changes (approve → Build), Chat answers with app context and no changes, Build generates.
 - **No provider lock-in in app code:** generated apps contain no provider SDKs or keys. If an app needs AI at runtime, that goes through a gateway-mediated capability with explicit grants (planned, post-Stage 4).
 
+## Platform surfaces (Stage 6 pass)
+
+- **Search:** `/search?q=` matches the signed-in user's own spaces, apps and schedules (name/slug/description/action), owner-scoped in the context layer.
+- **Per-app secrets:** `app_secrets` rows hold AES-256-GCM ciphertext (key derived from `SECRET_KEY_BASE`, domain-separated from the AI key). The UI is write-only/masked; values are injected at worker spawn as `SPACESTEAD_SECRET_<NAME>` and changing one stops the worker so the next request respawns with fresh env. Exports never include secrets.
+- **App export:** `GET /spaces/:space_id/apps/:id/export` returns a ZIP (`:zip` stdlib) of the current version's `source/`, `app.db` if present, and a `spacestead-export.json` manifest. Build output and logs are excluded; re-import is a separate workspace concern.
+- **Backups:** Settings → Backups lists boot snapshots (newest 5, pre-migration) and manual snapshots, creates one now via `VACUUM INTO`, and lets admins download. Snapshots cover the control database only. Restore is a documented manual procedure (stop container, replace the control DB, same `SECRET_KEY_BASE`) — deliberately no one-click restore of the live database.
+
 ## Observability
 
-- **Health:** `/health` (process up) from Stage 1; readiness checks (database, worker supervisor) added with the components they check.
-- **Logs:** structured logs to stdout for container tooling; per-app action logs retained under the app directory with size caps.
-- **Audit:** append-only record of builder runs and schedule changes (create/update/enable/disable/delete/run-now); deploy/rollback and secret-grant auditing remain partial/planned. Audit log UI is Stage 6.
-- **Run history (implemented, Stage 5):** scheduled and manual action invocations with inputs/outputs/errors in the Schedules UI.
-- **Metrics (planned, Stage 6):** request/action latency and error counts, worker restarts, queue depth, build success rate. Prometheus exposition is the likely format; the decision belongs to Stage 6.
+- **Health:** `/health` (process up) from Stage 1; returns 200 only when the control database answers.
+- **Logs:** structured logs to stdout for container tooling; per-app worker logs retained under the app directory with size caps.
+- **Audit:** append-only record of builder runs, schedule changes, secret create/update/delete, app exports, and backup create/download. UI at `/settings/audit` (admin: all entries; member: own; paginated).
+- **Run history (implemented, Stage 5):** scheduled and manual action invocations with inputs/outputs/errors (and webhook delivery status) in the Schedules UI.
+- **System page (implemented, Stage 6 pass):** `/settings/system` shows counts (users/spaces/apps/versions/schedules/runs/audit entries; scoped for members), control + per-app database sizes, running workers, version and uptime. It is a point-in-time summary; a metrics time series / Prometheus exposition remains planned.
 
 ## Packaging and delivery
 

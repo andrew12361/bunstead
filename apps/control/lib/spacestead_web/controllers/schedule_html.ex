@@ -241,6 +241,11 @@ defmodule SpacesteadWeb.ScheduleHTML do
                 <pre class="bs-json">{pretty_json(run.output_json)}</pre>
               </details>
               <p :if={run.error} class="text-sm mt-1" style="color: var(--bs-red)">{run.error}</p>
+              <p :if={run.webhook_status} class="text-sm mt-1" style="color: var(--bs-muted)">
+                Webhook: {run.webhook_status}{if run.webhook_status_code,
+                  do: " (HTTP #{run.webhook_status_code})"}{if run.webhook_error,
+                  do: " — #{run.webhook_error}"}
+              </p>
             </td>
           </tr>
         </tbody>
@@ -495,6 +500,22 @@ defmodule SpacesteadWeb.ScheduleHTML do
             </option>
           </select>
         </div>
+      </div>
+
+      <div class="bs-field">
+        <label class="bs-label" for="schedule-webhook">Notification webhook URL (optional)</label>
+        <input
+          id="schedule-webhook"
+          class="bs-input"
+          name="schedule[webhook_url]"
+          value={field(@params, @schedule, "webhook_url")}
+          placeholder="https://example.com/hooks/spacestead or http://192.168.1.10:8123/hook"
+        />
+        <p class="bs-hint">
+          After each run finishes (success or failure), Spacestead POSTs a JSON
+          summary here. Delivery status is recorded separately from the run
+          result. LAN addresses are allowed — only add endpoints you trust.
+        </p>
       </div>
 
       <button class="bs-btn bs-btn-primary">{@submit_label}</button>

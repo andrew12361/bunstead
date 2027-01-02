@@ -12,6 +12,11 @@ defmodule SpacesteadWeb.AppHTML do
       title="Apps"
       subtitle={@space.name}
     >
+      <div class="mb-5 flex flex-wrap gap-2">
+        <a href={~p"/spaces/#{@space.id}/apps/new"} class="bs-btn bs-btn-primary bs-btn-sm">New app</a>
+        <a href={~p"/spaces/#{@space.id}/apps/import"} class="bs-btn bs-btn-sm">Import ZIP</a>
+        <a href={~p"/templates"} class="bs-btn bs-btn-sm">Template gallery</a>
+      </div>
       <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         <.project_card :for={app <- @apps} app={app} />
         <div :if={@apps == []} class="bs-card md:col-span-2 xl:col-span-3 text-center py-12">
@@ -44,7 +49,7 @@ defmodule SpacesteadWeb.AppHTML do
 
       <div class="bs-tabs" role="tablist">
         <a
-          :for={tab <- ~w(preview code data logs versions schedules)}
+          :for={tab <- ~w(preview code data logs versions schedules security)}
           href={~p"/spaces/#{@space.id}/apps/#{@app.id}?tab=#{tab}"}
           class={"bs-tab #{if @tab == tab, do: "bs-active"}"}
         >{String.capitalize(tab)}</a>
@@ -96,7 +101,7 @@ defmodule SpacesteadWeb.AppHTML do
           <p
             :if={@builder_run && @builder_run.status in [:queued, :running]}
             class="mt-4 text-sm"
-            style="color: var(--bs-yellow)"
+            style="color: var(--bs-orange-strong)"
             id="builder-running"
           >
             Builder is {@builder_run.status} ({@builder_run.mode})… this page refreshes when done.
@@ -176,24 +181,88 @@ defmodule SpacesteadWeb.AppHTML do
             <% "code" -> %>
               <div class="bs-card">
                 <h2 class="text-lg font-bold">
-                  Source {if @version, do: "(v#{@version.version}, read-only)"}
+                  Source {cond do
+                    @version ->
+                      "(v#{@version.version}, deployed)"
+
+                    @base_version ->
+                      "(v#{@base_version.version}, not deployed — fix and save to deploy)"
+
+                    true ->
+                      "(bundled template — saving creates v1)"
+                  end}
                 </h2>
-                <p :if={!@version} class="mt-3" style="color: var(--bs-muted)">
-                  Deploy the template to see its source.
+                <p class="mt-1 text-sm" style="color: var(--bs-muted)">
+                  Editing is validated with the same allowlist as AI-generated code
+                  (paths under client/ or server/, size caps, no forbidden APIs).
+                  Saving builds a new immutable version and deploys it; if the build
+                  or validation gates fail, the previous version keeps serving.
                 </p>
+                <div :if={@edit_error} class="bs-alert bs-alert-error mt-4" role="alert">
+                  {@edit_error}
+                </div>
                 <div class="mt-4 grid gap-4 md:grid-cols-[240px_minmax(0,1fr)]">
                   <ul class="space-y-1 text-sm">
                     <li :for={f <- @files}>
                       <a
                         href={~p"/spaces/#{@space.id}/apps/#{@app.id}?tab=code&file=#{f}"}
                         style={
-                          if @file == f, do: "color: var(--bs-yellow)", else: "color: var(--bs-muted)"
+                          if @file == f,
+                            do: "color: var(--bs-orange-strong)",
+                            else: "color: var(--bs-muted)"
                         }
                       >{f}</a>
                     </li>
                   </ul>
-                  <pre :if={@file_content} class="bs-log" style="white-space:pre-wrap">{@file_content}</pre>
-                  <p :if={@version && !@file_content} style="color: var(--bs-muted)">Pick a file.</p>
+                  <div>
+                    <%= if @file do %>
+                      <form
+                        action={~p"/spaces/#{@space.id}/apps/#{@app.id}/code"}
+                        method="post"
+                        id="code-edit-form"
+                      >
+                        <.csrf_input />
+                        <div class="bs-field">
+                          <label class="bs-label" for="code-path">Path</label>
+                          <input
+                            id="code-path"
+                            class="bs-input"
+                            name="file[path]"
+                            value={@file}
+                            required
+                          />
+                          <p class="bs-hint">
+                            Change the path to create a new file (client/… or server/…).
+                          </p>
+                        </div>
+                        <div class="bs-field">
+                          <label class="bs-label" for="code-content">Content</label>
+                          <textarea
+                            id="code-content"
+                            class="bs-textarea"
+                            name="file[content]"
+                            rows="24"
+                            spellcheck="false"
+                            style="font-family: ui-monospace, monospace; font-size: 13px; white-space: pre;"
+                          >{@file_content}</textarea>
+                        </div>
+                        <div class="bs-field">
+                          <label class="bs-label" for="code-summary">Change summary (optional)</label>
+                          <input
+                            id="code-summary"
+                            class="bs-input"
+                            name="file[summary]"
+                            placeholder="Manual edit: {@file}"
+                          />
+                        </div>
+                        <button class="bs-btn bs-btn-primary bs-btn-sm">
+                          Save, build &amp; deploy new version
+                        </button>
+                      </form>
+                    <% else %>
+                      <p style="color: var(--bs-muted)">Pick a file to view and edit it.</p>
+                    <% end %>
+                  </div>
                 </div>
               </div>
             <% "data" -> %>
@@ -205,19 +274,104 @@ defmodule SpacesteadWeb.AppHTML do
                 <table :if={@tables != []} class="bs-table mt-4 w-full">
                   <thead>
                     <tr>
-                      <th>Table</th><th>Rows</th>
+                      <th>Table</th><th>Rows</th><th></th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr :for={t <- @tables}>
                       <td>{t.name}</td><td>{t.rows}</td>
+                      <td>
+                        <a
+                          href={~p"/spaces/#{@space.id}/apps/#{@app.id}?tab=data&table=#{t.name}"}
+                          class="bs-link"
+                        >Browse rows</a>
+                      </td>
                     </tr>
                   </tbody>
                 </table>
+
+                <%= if @data_page do %>
+                  <h3 class="mt-6 font-bold">
+                    {@data_page.table}
+                    <span class="text-sm font-normal" style="color: var(--bs-muted)">
+                      rows {@data_page.offset + 1}–{@data_page.offset + length(@data_page.rows)} of {@data_page.total} (page size {@data_page.limit}, read-only)
+                    </span>
+                  </h3>
+                  <div style="overflow-x:auto">
+                    <table class="bs-table mt-3 w-full" id="data-rows">
+                      <thead>
+                        <tr>
+                          <th :for={col <- @data_page.columns}>{col}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr :for={row <- @data_page.rows}>
+                          <td :for={cell <- row} style="max-width:320px;overflow-wrap:anywhere">
+                            {cell}
+                          </td>
+                        </tr>
+                        <tr :if={@data_page.rows == []}>
+                          <td
+                            colspan={max(length(@data_page.columns), 1)}
+                            style="color: var(--bs-muted)"
+                          >
+                            No rows on this page.
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <div class="mt-4 flex gap-2">
+                    <a
+                      :if={@data_page.offset > 0}
+                      href={
+                        ~p"/spaces/#{@space.id}/apps/#{@app.id}?tab=data&table=#{@data_page.table}&limit=#{@data_page.limit}&offset=#{max(@data_page.offset - @data_page.limit, 0)}"
+                      }
+                      class="bs-btn bs-btn-sm"
+                    >Previous</a>
+                    <a
+                      :if={@data_page.offset + length(@data_page.rows) < @data_page.total}
+                      href={
+                        ~p"/spaces/#{@space.id}/apps/#{@app.id}?tab=data&table=#{@data_page.table}&limit=#{@data_page.limit}&offset=#{@data_page.offset + @data_page.limit}"
+                      }
+                      class="bs-btn bs-btn-sm"
+                    >Next</a>
+                    <form
+                      method="get"
+                      action={~p"/spaces/#{@space.id}/apps/#{@app.id}"}
+                      class="flex gap-2"
+                    >
+                      <input type="hidden" name="tab" value="data" />
+                      <input type="hidden" name="table" value={@data_page.table} />
+                      <label class="text-sm" style="color: var(--bs-muted)">
+                        Page size
+                        <input
+                          class="bs-input"
+                          style="width:80px;display:inline-block"
+                          type="number"
+                          name="limit"
+                          min="1"
+                          max="100"
+                          value={@data_page.limit}
+                        />
+                      </label>
+                      <button class="bs-btn bs-btn-sm">Apply</button>
+                    </form>
+                  </div>
+                <% end %>
               </div>
             <% "logs" -> %>
+              <div class="bs-card mb-6">
+                <h2 class="text-lg font-bold">Worker &amp; resource limits</h2>
+                <p class="mt-2 text-sm" style="color: var(--bs-muted)">
+                  Status: <strong>{@worker_info.status}</strong>
+                  {if @worker_info.version, do: " · v#{@worker_info.version}"} · consecutive restarts {@worker_info.restarts}/{@worker_info.max_restarts} · {@running_workers} worker(s) running on this server.
+                  Limits are set by environment variables on the container; see the
+                  Security tab for the full list and what each one actually enforces.
+                </p>
+              </div>
               <div class="bs-log">
-                <span style="color: var(--bs-yellow);font-weight:700">Worker logs</span><br />
+                <span style="color: var(--bs-orange-strong);font-weight:700">Worker logs</span><br />
                 <span :if={@logs == []}>[worker] not started yet — open Preview to start on demand</span>
                 <span :for={line <- @logs}>{line}<br /></span>
               </div>
@@ -245,6 +399,12 @@ defmodule SpacesteadWeb.AppHTML do
                       <td style="color: var(--bs-muted)">
                         {v.checksum && String.slice(v.checksum, 0, 12)}
                         <span :if={v.manifest["summary"]} class="block text-xs">{v.manifest["summary"]}</span>
+                        <span :if={v.manifest["diff_summary"]} class="block text-xs">{v.manifest[
+                          "diff_summary"
+                        ]}</span>
+                        <span :if={v.manifest["security_scan"]} class="block text-xs">
+                          scan: {v.manifest["security_scan"]["status"]}
+                        </span>
                       </td>
                       <td>
                         <form
@@ -256,6 +416,62 @@ defmodule SpacesteadWeb.AppHTML do
                         </form>
                         <span :if={@version && @version.id == v.id} style="color: var(--bs-green)">Current</span>
                       </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            <% "security" -> %>
+              <div class="bs-card">
+                <h2 class="text-lg font-bold">
+                  Security scan <span class="bs-pill" style="margin-left:8px">{@scan.status}</span>
+                </h2>
+                <p class="mt-1 text-sm" style="color: var(--bs-muted)">
+                  Static scan of the current source ({@scan.file_count} files), also run
+                  as a warning gate on every publish/deploy and recorded on each version.
+                  Pattern matching, not a sandbox: app code runs as a Bun process inside
+                  this container.
+                </p>
+                <table class="bs-table mt-4 w-full" id="security-scan">
+                  <thead>
+                    <tr>
+                      <th>Check</th><th>Status</th><th>Detail</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr :for={check <- @scan.checks}>
+                      <td>{check.name}</td>
+                      <td><span class="bs-pill">{check.status}</span></td>
+                      <td style="overflow-wrap:anywhere">{check.detail}</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <p class="mt-3 text-sm" style="color: var(--bs-muted)">
+                  Egress hosts referenced: {if @scan.egress_hosts == [],
+                    do: "none",
+                    else: Enum.join(@scan.egress_hosts, ", ")}
+                </p>
+              </div>
+              <div class="bs-card mt-6">
+                <h2 class="text-lg font-bold">Resource limits</h2>
+                <p class="mt-1 text-sm" style="color: var(--bs-muted)">
+                  {@running_workers} worker(s) currently running. Action timeout and body
+                  size are enforced by the Bun runner (cooperative timeout — synchronous
+                  CPU loops cannot be preempted); worker count and restart budget by the
+                  control plane; the memory cap, when set, is an OS virtual-memory limit
+                  (ulimit -v), not a cgroup/RSS cap.
+                </p>
+                <table class="bs-table mt-4 w-full" id="resource-limits">
+                  <thead>
+                    <tr>
+                      <th>Limit</th><th>Value</th><th>Set via</th><th>Source</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr :for={limit <- @limits}>
+                      <td>{limit.label}</td>
+                      <td>{limit.value} {limit.unit}</td>
+                      <td><code>{limit.env}</code></td>
+                      <td>{limit.source}</td>
                     </tr>
                   </tbody>
                 </table>
@@ -331,7 +547,7 @@ defmodule SpacesteadWeb.AppHTML do
                 </div>
               </div>
               <div class="bs-log mt-5">
-                <span style="color: var(--bs-yellow);font-weight:700">Logs</span><br />
+                <span style="color: var(--bs-orange-strong);font-weight:700">Logs</span><br />
                 <span :if={@logs == []}>[worker] {if @version,
                   do: "starts on demand when the app is opened",
                   else: "not deployed"}</span>
@@ -358,6 +574,113 @@ defmodule SpacesteadWeb.AppHTML do
           action: "/spaces/#{assigns.space.id}/apps/#{assigns.app.id}"
         )
       )
+
+  def import_form(assigns) do
+    ~H"""
+    <Layouts.app
+      flash={@flash}
+      current_user={@current_user}
+      active="projects"
+      title="Import app from ZIP"
+      subtitle={@space.name}
+    >
+      <section class="bs-card max-w-xl">
+        <p class="text-sm" style="color: var(--bs-muted)">
+          Upload a ZIP of app source: <code>client/index.html</code>, <code>client/src/…</code>, <code>server/actions.ts</code>, and optionally
+          <code>package.json</code>
+          / <code>README.md</code>
+          / <code>tsconfig.json</code>
+          (a single wrapper folder is fine). Files are checked against the same
+          allowlist as AI-generated code — paths, size caps, forbidden APIs, and
+          dependency allowlist — layered over the bundled template, then built and
+          deployed as v1. Max 5 MB archive.
+        </p>
+        <div :if={@error} class="bs-alert bs-alert-error mt-4" role="alert">{@error}</div>
+        <form
+          action={~p"/spaces/#{@space.id}/apps/import"}
+          method="post"
+          enctype="multipart/form-data"
+          id="import-form"
+          class="mt-5"
+        >
+          <.csrf_input />
+          <div class="bs-field">
+            <label class="bs-label" for="import-name">App name</label>
+            <input id="import-name" class="bs-input" name="import[name]" value={@name} required />
+          </div>
+          <div class="bs-field">
+            <label class="bs-label" for="import-zip">ZIP file</label>
+            <input
+              id="import-zip"
+              class="bs-input"
+              type="file"
+              name="import[zip]"
+              accept=".zip"
+              required
+            />
+          </div>
+          <button class="bs-btn bs-btn-primary">Import, build &amp; deploy</button>
+        </form>
+      </section>
+    </Layouts.app>
+    """
+  end
+
+  def templates(assigns) do
+    ~H"""
+    <Layouts.app
+      flash={@flash}
+      current_user={@current_user}
+      active="projects"
+      title="Template gallery"
+      subtitle="Bundled templates you can deploy as a new app"
+    >
+      <div class="grid gap-5 md:grid-cols-2">
+        <section :for={template <- @templates} class="bs-card" id={"template-#{template.id}"}>
+          <h2 class="text-lg font-bold">{template.name}</h2>
+          <p class="mt-2 text-sm" style="color: var(--bs-muted)">{template.description}</p>
+          <p :if={!template.available} class="mt-2 text-sm" style="color: var(--bs-red)">
+            Template files not found on this server.
+          </p>
+          <details :if={template.files != []} class="mt-3">
+            <summary class="cursor-pointer text-sm font-semibold">
+              {length(template.files)} files
+            </summary>
+            <ul class="mt-2 space-y-1 text-sm" style="color: var(--bs-muted)">
+              <li :for={f <- template.files}>{f}</li>
+            </ul>
+          </details>
+          <form
+            :if={template.available}
+            action={~p"/templates/#{template.id}/deploy"}
+            method="post"
+            id={"deploy-template-#{template.id}"}
+            class="mt-5"
+          >
+            <.csrf_input />
+            <div class="bs-field">
+              <label class="bs-label" for={"template-name-#{template.id}"}>App name</label>
+              <input
+                id={"template-name-#{template.id}"}
+                class="bs-input"
+                name="template[name]"
+                value={template.name}
+                required
+              />
+            </div>
+            <div class="bs-field">
+              <label class="bs-label" for={"template-space-#{template.id}"}>Space</label>
+              <select id={"template-space-#{template.id}"} class="bs-select" name="template[space_id]">
+                <option :for={space <- @spaces} value={space.id}>{space.name}</option>
+              </select>
+            </div>
+            <button class="bs-btn bs-btn-primary">Deploy template</button>
+          </form>
+        </section>
+      </div>
+    </Layouts.app>
+    """
+  end
 
   defp form_page(assigns) do
     ~H"""

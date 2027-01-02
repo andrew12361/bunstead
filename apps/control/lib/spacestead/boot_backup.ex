@@ -40,7 +40,7 @@ defmodule Spacestead.BootBackup do
   defp prune(dir) do
     dir
     |> File.ls!()
-    |> Enum.filter(&String.ends_with?(&1, ".db"))
+    |> Enum.filter(&(String.ends_with?(&1, ".db") and not String.starts_with?(&1, "manual-")))
     |> Enum.sort(:desc)
     |> Enum.drop(@keep)
     |> Enum.each(&File.rm(Path.join(dir, &1)))

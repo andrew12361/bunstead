@@ -42,7 +42,7 @@ defmodule Spacestead.Scheduling do
   @max_schedules_per_user 100
   @definition_keys ~w(name action_name args kind run_at interval_seconds time_of_day
                       days_of_week day_of_month cron_expression timezone enabled
-                      overlap_policy missed_run_policy)
+                      overlap_policy missed_run_policy webhook_url)
 
   def max_schedules_per_user, do: @max_schedules_per_user
 

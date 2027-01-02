@@ -64,7 +64,10 @@ defmodule SpacesteadWeb.DashboardHTML do
 
       <div class="mt-10 flex items-end justify-between">
         <h2 class="text-2xl font-extrabold">Your projects</h2>
-        <a href="/spaces" class="bs-link text-sm">All spaces →</a>
+        <span class="flex gap-4"><a href="/search" class="bs-link text-sm">Search</a><a
+          href="/spaces"
+          class="bs-link text-sm"
+        >All spaces →</a></span>
       </div>
       <div class="mt-5 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         <.project_card :for={app <- @recent_apps} app={app} space_name={app.space.name} />
@@ -92,7 +95,7 @@ defmodule SpacesteadWeb.DashboardHTML do
           </div>
         </article>
         <a href="/spaces/new" class="bs-card text-center py-10" style="color: var(--bs-muted)">
-          <span class="text-2xl font-bold" style="color: var(--bs-yellow)">+</span>
+          <span class="text-2xl font-bold" style="color: var(--bs-orange-strong)">+</span>
           <span class="block mt-1 font-semibold">New space</span>
           <span class="block text-sm mt-1">Separate apps &amp; data</span>
         </a>
@@ -140,11 +143,13 @@ defmodule SpacesteadWeb.DashboardHTML do
               else: "Not configured"}
           </span>
         </a>
-        <div class="bs-card bs-off">
+        <a href="/settings/secrets" class="bs-card">
           <h2 class="text-xl font-bold">Secrets</h2>
-          <p class="mt-1" style="color: var(--bs-muted)">Encrypted app secrets &amp; connectors</p>
-          <span class="bs-stage mt-4 inline-block">Planned</span>
-        </div>
+          <p class="mt-1" style="color: var(--bs-muted)">
+            Encrypted per-app secrets, injected into app workers; app export lives here too.
+          </p>
+          <span class="bs-pill bs-pill-deployed mt-4">Active</span>
+        </a>
         <a href="/schedules" class="bs-card">
           <h2 class="text-xl font-bold">Schedules</h2>
           <p class="mt-1" style="color: var(--bs-muted)">
@@ -152,27 +157,34 @@ defmodule SpacesteadWeb.DashboardHTML do
           </p>
           <span class="bs-pill bs-pill-deployed mt-4">Stage 5 · active</span>
         </a>
-        <div class="bs-card">
+        <a href="/settings/backups" class="bs-card">
           <h2 class="text-xl font-bold">Backups</h2>
           <p class="mt-1" style="color: var(--bs-muted)">
-            Boot-time control-database snapshots are kept automatically (newest 5).
-            Restore UI and full export arrive later.
+            Boot-time snapshots (newest 5), manual snapshots, download, and the
+            documented restore procedure.
           </p>
-          <span class="bs-stage mt-4 inline-block">Restore UI · Stage 6</span>
-        </div>
-        <div class="bs-card">
-          <h2 class="text-xl font-bold">Security</h2>
+          <span class="bs-pill bs-pill-deployed mt-4">Active</span>
+        </a>
+        <a href="/settings/audit" class="bs-card">
+          <h2 class="text-xl font-bold">Security &amp; audit log</h2>
           <p class="mt-1" style="color: var(--bs-muted)">
             Invite-only registration, Argon2 passwords, revocable sessions,
-            login rate limiting and lockout are active.
+            login rate limiting — and the audit log of platform actions.
           </p>
-          <span class="bs-stage mt-4 inline-block">Audit log · Stage 6</span>
-        </div>
-        <div class="bs-card">
+          <span class="bs-pill bs-pill-deployed mt-4">Audit log · active</span>
+        </a>
+        <a href="/settings/system" class="bs-card">
           <h2 class="text-xl font-bold">System</h2>
-          <p class="mt-1" style="color: var(--bs-muted)">Version, storage, updates, health</p>
-          <a href="/health" class="bs-link text-sm mt-4 inline-block">Health endpoint →</a>
-        </div>
+          <p class="mt-1" style="color: var(--bs-muted)">
+            Counts, storage, worker status and health.
+          </p>
+          <span class="bs-pill bs-pill-deployed mt-4">Active</span>
+        </a>
+        <a href="/search" class="bs-card">
+          <h2 class="text-xl font-bold">Search</h2>
+          <p class="mt-1" style="color: var(--bs-muted)">Find your spaces, apps and schedules.</p>
+          <span class="bs-pill bs-pill-deployed mt-4">Active</span>
+        </a>
       </div>
 
       <section id="ai" class="bs-card mt-8 max-w-2xl">

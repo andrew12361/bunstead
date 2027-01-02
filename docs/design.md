@@ -1,10 +1,11 @@
 # Spacestead design language
 
 Spacestead should look and feel like a professional developer product, not an
-admin panel. The reference points, chosen deliberately:
+admin panel. The visual language is **white + orange**: a warm cream page,
+white cards and sidebar, burnt-orange primary actions, warm taupe borders,
+and near-black warm text — the palette of the original product mockups.
+The product-shape references, chosen deliberately:
 
-- **OpenHands** for the visual language: dark, dense, IDE-like surfaces;
-  chat panel beside a tabbed workspace; yellow primary, blue accent.
 - **Lovable** for the product shape: prompt-first home, project = chat +
   live preview + code + version history, Plan/Build/Chat modes, publish
   as a separate step from preview, sharing roles, Git sync, security scans.
@@ -18,23 +19,43 @@ lives in [roadmap.md](roadmap.md#feature-completeness-matrix).
 ## Tokens
 
 Defined as CSS custom properties in `apps/control/assets/css/app.css`
-(`--bs-*`) and mirrored into the single daisyUI dark theme for core
-components (flash messages). There is no light theme; the product is
-dark-first like its references.
+(`--bs-*`) and mirrored into the single daisyUI **light** theme for core
+components (flash messages, buttons, inputs). The root element carries
+`data-theme="light"` and `color-scheme: light`. There is no dark theme.
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `--bs-bg` | `#0d0d10` | App background |
-| `--bs-rail` | `#0a0a0d` | Icon rail, log panels |
-| `--bs-panel` | `#16161b` | Sidebar, cards, inputs |
-| `--bs-panel-2` | `#1c1c22` | Raised surfaces, hover, chips |
-| `--bs-line` | `#2d2d36` | Borders, dividers |
-| `--bs-ink` | `#f2f2f5` | Primary text |
-| `--bs-muted` | `#9b9ba8` | Secondary text, labels |
-| `--bs-yellow` | `#ffe165` | Primary actions, active nav, logo |
-| `--bs-blue` | `#277dff` | Accent, links, focus rings |
-| `--bs-green` | `#4ade80` | Healthy / running / accepted |
-| `--bs-red` | `#ff6b6b` | Errors, destructive, revoked |
+| `--bs-bg` | `#faf6ef` | Warm cream page background |
+| `--bs-rail` | `#ffffff` | Icon rail |
+| `--bs-panel` | `#ffffff` | Sidebar, cards, inputs, tables |
+| `--bs-panel-2` | `#f7efe3` | Hover surfaces, chips, thumbnails, preview bar |
+| `--bs-line` | `#e3d5c3` | Warm taupe borders, dividers |
+| `--bs-ink` | `#221a14` | Near-black warm primary text |
+| `--bs-muted` | `#6f5f4f` | Secondary text, labels |
+| `--bs-orange` | `#c05621` | Primary button/mode fills, focus rings, active tab underline |
+| `--bs-orange-strong` | `#9c4221` | Orange text: links, active nav, checks, avatar initials |
+| `--bs-orange-bright` | `#dd6b20` | Decorative only: logo gradient, wordmark/space dots, chart bars |
+| `--bs-orange-hover` | `#9c4221` | Primary fill on hover |
+| `--bs-orange-soft` | `#fdeeda` | Tinted background behind orange text (active nav, user chat) |
+| `--bs-orange-line` | `#e8b98a` | Hover/active borders |
+| `--bs-green` | `#276749` | Healthy / deployed / accepted / succeeded |
+| `--bs-red` | `#9b2c2c` | Errors, destructive, revoked, failed |
+| `--bs-amber` | `#975a16` | Pending / running / skipped |
+
+Contrast rules (WCAG AA): orange *text* on white or cream always uses
+`--bs-orange-strong` (6.5:1 on white); `--bs-orange` is for fills with
+white text (4.6:1) and non-text indicators; `--bs-orange-bright` never
+carries text. Status colors are the darkened green/red/amber above, each
+on a matching pale tint in pills and alerts, so they stay readable on
+light surfaces. Muted text is 6.1:1 on white; placeholders use `#7d6c5a`.
+
+Code and log panels (`.bs-log`, `.bs-json`) are light warm panels
+(`#fdf6ec`) with warm dark monospace text — no dark terminal panels.
+
+Legacy aliases: `--bs-yellow` and `--bs-blue` still exist in `app.css`,
+resolving to `--bs-orange-strong` and warm amber `#b7791f`, only because
+controller templates inline them. New code must use the orange tokens;
+the aliases go away when those call sites are renamed.
 
 Typography: Inter with system fallbacks. Headings are extrabold with tight
 tracking; body text is 15px; labels are 14px bold muted; section eyebrows
@@ -43,30 +64,35 @@ for logs, URLs, and code.
 
 Shape: 10px radius on controls, 12px on inputs, 16–20px on cards and the
 prompt box, pill radius on status/stage badges. Borders are 1px
-`--bs-line`; shadows are not used for elevation — surface contrast is.
+`--bs-line`; elevation is a subtle warm shadow (`--bs-shadow`, deepening
+to `--bs-shadow-hover` on hoverable cards), not heavy drop shadows.
 
 ## Layout rules
 
-- **Shell** (authenticated): 64px icon rail + 248px sidebar + main column
-  with a topbar (title, subtitle, Invite / + New app actions). Below
-  1024px the sidebar hides and the rail carries navigation.
-- **Sidebar**: product/instance name, search (disabled, planned),
-  primary nav (Home, Projects, Templates [planned], Activity and
-  Schedules [real since Stage 5, linking to `/schedules`], People,
-  Settings), spaces list with color dots and app counts, server-health
-  card, current user with log out.
-- **Home** is prompt-first: "What do you want to build?", a large prompt
-  box with suggestion chips, then the project grid, then spaces.
-- **Project cards**: thumbnail strip, name, `space · /slug · version`,
-  description, status pill, Open/Edit.
+- **Shell** (authenticated): 64px white icon rail + 248px white sidebar +
+  main column on the cream page, with a near-white topbar (title,
+  subtitle, Invite / + New app actions). Below 1024px the sidebar hides
+  and the rail carries navigation.
+- **Sidebar**: orange-dot wordmark and instance name, search (disabled,
+  planned), primary nav (Home, Projects, Templates [planned], Activity
+  and Schedules [real since Stage 5, linking to `/schedules`], People,
+  Settings) with the active item on an orange tint, spaces list with
+  color dots and app counts, server-health card, current user with
+  log out.
+- **Home** is prompt-first: "What do you want to build?", a large white
+  prompt box with suggestion chips, then the project grid, then spaces.
+- **Project cards**: white card, warm thumbnail strip, name,
+  `space · /slug · version`, description, status pill, Open/Edit.
 - **App workspace**: tab bar (Preview, Code, Data, Logs, Versions,
-  Schedules, Settings), chat panel with Plan/Build/Chat modes on the
-  left, preview frame + log panel on the right.
+  Schedules, Settings) with an orange active underline, chat panel with
+  Plan/Build/Chat modes on the left, preview frame + light log panel on
+  the right.
 - **Settings** is a hub of section cards (General, People & invites,
   AI providers, Secrets, Backups, Security, System), each showing real
   state or its stage.
-- **Auth** (setup/login/register) is split-screen: brand panel with the
-  product promises and server-health card on the left, form on the right.
+- **Auth** (setup/login/register) is split-screen: warm cream brand panel
+  with the product promises and a white server-health card on the left,
+  white form panel on the right.
 
 ## Honesty rules (non-negotiable)
 

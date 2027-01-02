@@ -21,6 +21,84 @@ defmodule Spacestead.Builder.GeneratedFiles do
     {~r/new\s+Function\s*\(/, "Function constructor"}
   ]
 
+  @doc "Caps shared by builder output, hand edits, and ZIP import."
+  def limits,
+    do: %{
+      max_files: @max_files,
+      max_file_bytes: @max_file_bytes,
+      max_total_bytes: @max_total_bytes
+    }
+
+  def allowed_deps, do: @allowed_deps
+  def allowed_dev_deps, do: @allowed_dev_deps
+
+  @doc "True when `path` is inside the app-source allowlist."
+  def valid_path?(path) when is_binary(path) do
+    not String.contains?(path, ["\\", "..", "//"]) and
+      not String.starts_with?(path, ["/", "."]) and
+      (path in ["package.json", "README.md", "tsconfig.json"] or
+         (String.starts_with?(path, ["client/", "server/"]) and
+            Path.extname(path) in [".ts", ".tsx", ".css", ".html", ".json", ".md"] and
+            not String.contains?(path, ["node_modules", "/dist/", "/."])))
+  end
+
+  def valid_path?(_), do: false
+
+  @doc """
+  Validate a list of `%{path, content}` file operations with exactly the
+  rules applied to model output. Used by hand editing and ZIP import so
+  every path into a new version shares one allowlist.
+  """
+  def validate_file_list(files) when is_list(files) do
+    cond do
+      files == [] ->
+        {:error, "No files provided"}
+
+      length(files) > @max_files ->
+        {:error, "Too many files (max #{@max_files})"}
+
+      true ->
+        files
+        |> Enum.map(fn
+          %{path: path, content: content} -> %{"path" => path, "content" => content}
+          other -> other
+        end)
+        |> validate_files()
+    end
+  end
+
+  @doc "Forbidden-API findings in one file: `[%{path, label}]` (empty = clean)."
+  def forbidden_findings(path, content) when is_binary(content) do
+    for {regex, label} <- @forbidden, Regex.match?(regex, content) do
+      %{path: path, label: label}
+    end
+  end
+
+  def forbidden_findings(_, _), do: []
+
+  @doc """
+  Dependency-allowlist findings for a package.json body:
+  `{:ok, %{deps: [...], dev_deps: [...]}} | {:error, message}`.
+  """
+  def package_findings(content) when is_binary(content) do
+    case Jason.decode(content) do
+      {:ok, pkg} when is_map(pkg) ->
+        deps = Map.keys(pkg["dependencies"] || %{})
+        dev = Map.keys(pkg["devDependencies"] || %{})
+
+        {:ok,
+         %{
+           deps: deps,
+           dev_deps: dev,
+           disallowed: deps -- @allowed_deps,
+           disallowed_dev: dev -- @allowed_dev_deps
+         }}
+
+      _ ->
+        {:error, "package.json is not valid JSON"}
+    end
+  end
+
   def parse_and_validate(text) when is_binary(text) do
     json = extract_json(text)
 
@@ -108,15 +186,6 @@ defmodule Spacestead.Builder.GeneratedFiles do
   end
 
   defp validate_file(_), do: {:error, "Each file needs string path and content"}
-
-  defp valid_path?(path) do
-    not String.contains?(path, ["\\", "..", "//"]) and
-      not String.starts_with?(path, ["/", "."]) and
-      (path in ["package.json", "README.md", "tsconfig.json"] or
-         (String.starts_with?(path, ["client/", "server/"]) and
-            Path.extname(path) in [".ts", ".tsx", ".css", ".html", ".json", ".md"] and
-            not String.contains?(path, ["node_modules", "/dist/", "/."])))
-  end
 
   defp check_forbidden(path, content) do
     case Enum.find(@forbidden, fn {regex, _} -> Regex.match?(regex, content) end) do

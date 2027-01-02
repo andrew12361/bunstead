@@ -23,6 +23,11 @@ defmodule Spacestead.Scheduling.ScheduleRun do
     field :started_at, :utc_datetime
     field :finished_at, :utc_datetime
     field :duration_ms, :integer
+    # Notification delivery, recorded separately from execution status.
+    field :webhook_status, Ecto.Enum, values: [:delivered, :failed]
+    field :webhook_status_code, :integer
+    field :webhook_error, :string
+    field :webhook_delivered_at, :utc_datetime
     belongs_to :schedule, Spacestead.Scheduling.Schedule
     timestamps(type: :utc_datetime)
   end
@@ -41,7 +46,11 @@ defmodule Spacestead.Scheduling.ScheduleRun do
       :error,
       :started_at,
       :finished_at,
-      :duration_ms
+      :duration_ms,
+      :webhook_status,
+      :webhook_status_code,
+      :webhook_error,
+      :webhook_delivered_at
     ])
     |> validate_required([:schedule_id, :status, :trigger, :scheduled_for, :occurrence_key])
     |> unique_constraint(:occurrence_key, name: :schedule_runs_occurrence_key_index)

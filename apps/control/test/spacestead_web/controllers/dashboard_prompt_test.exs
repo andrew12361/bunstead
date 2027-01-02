@@ -15,7 +15,8 @@ defmodule SpacesteadWeb.DashboardPromptTest do
     assert body =~ "What do you want to build?"
     assert body =~ "Your projects"
     assert body =~ "Templates"
-    assert body =~ "Planned"
+    assert body =~ ~s(href="/templates")
+    assert body =~ ~s(action="/search")
     assert body =~ "Schedules"
     assert body =~ ~s(href="/schedules")
     refute body =~ "Schedules <span"
@@ -58,16 +59,17 @@ defmodule SpacesteadWeb.DashboardPromptTest do
     assert Registry.list_apps(space) == []
   end
 
-  test "settings hub labels unimplemented sections with stages", %{conn: conn} do
+  test "settings hub links implemented platform sections", %{conn: conn} do
     %{user: admin} = Fixtures.setup_admin!()
     body = conn |> log_in(admin) |> get("/settings") |> html_response(200)
 
     assert body =~ "People &amp; invites"
     assert body =~ "AI providers"
-    assert body =~ "Secrets"
-    assert body =~ "Backups"
-    assert body =~ "Planned"
-    assert body =~ "Stage 6"
+    assert body =~ ~s(href="/settings/secrets")
+    assert body =~ ~s(href="/settings/backups")
+    assert body =~ ~s(href="/settings/audit")
+    assert body =~ ~s(href="/settings/system")
+    assert body =~ ~s(href="/search")
     assert body =~ "Schedules"
     assert body =~ "Stage 5 · active"
   end

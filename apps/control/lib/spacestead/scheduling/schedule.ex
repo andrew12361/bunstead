@@ -35,6 +35,8 @@ defmodule Spacestead.Scheduling.Schedule do
     field :last_run_at, :utc_datetime
     field :overlap_policy, Ecto.Enum, values: [:skip, :allow], default: :skip
     field :missed_run_policy, Ecto.Enum, values: [:skip, :run_once], default: :run_once
+    # Optional notification webhook, POSTed after each finished run.
+    field :webhook_url, :string
     belongs_to :owner, Spacestead.Accounts.User
     belongs_to :space, Spacestead.Spaces.Space
     belongs_to :app, Spacestead.Registry.App
@@ -71,12 +73,16 @@ defmodule Spacestead.Scheduling.Schedule do
       :timezone,
       :enabled,
       :overlap_policy,
-      :missed_run_policy
+      :missed_run_policy,
+      :webhook_url
     ])
     |> update_change(:name, &trim/1)
     |> update_change(:action_name, &trim/1)
     |> update_change(:timezone, fn tz -> trim(tz) || "UTC" end)
     |> update_change(:cron_expression, &trim/1)
+    |> update_change(:webhook_url, fn url ->
+      if trim(url) in [nil, ""], do: nil, else: trim(url)
+    end)
     |> validate_required([:name, :action_name, :kind, :timezone])
     |> validate_length(:name, min: 1, max: 80)
     |> validate_format(
@@ -88,6 +94,21 @@ defmodule Spacestead.Scheduling.Schedule do
     |> validate_timezone()
     |> validate_args()
     |> validate_kind_fields(opts)
+    |> validate_webhook_url()
+  end
+
+  defp validate_webhook_url(changeset) do
+    case get_field(changeset, :webhook_url) do
+      nil ->
+        changeset
+
+      url ->
+        if Spacestead.Scheduling.Webhook.valid_url?(url) do
+          changeset
+        else
+          add_error(changeset, :webhook_url, "must be an http(s) URL")
+        end
+    end
   end
 
   defp trim(nil), do: nil

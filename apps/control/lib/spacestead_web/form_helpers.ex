@@ -53,10 +53,10 @@ defmodule SpacesteadWeb.FormHelpers do
     ~H"""
     <article class="bs-card">
       <div class="bs-project-thumb" aria-hidden="true">
-        <i style="height:22px;background:var(--bs-yellow)"></i>
+        <i style="height:22px;background:var(--bs-orange-strong)"></i>
         <i style="height:40px;background:var(--bs-blue)"></i>
         <i style="height:30px;background:var(--bs-green)"></i>
-        <i style="height:54px;background:var(--bs-yellow)"></i>
+        <i style="height:54px;background:var(--bs-orange-strong)"></i>
         <i style="height:44px;background:var(--bs-blue)"></i>
       </div>
       <h3 class="mt-4 text-lg font-bold">{@app.name}</h3>
