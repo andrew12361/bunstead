@@ -4,7 +4,7 @@
 
 Spacestead is an early-stage, self-hosted AI app platform designed for Unraid and other home servers. The intended experience is simple: each user has a space, describes a dashboard or app in chat, and the platform builds, versions, runs, and schedules it.
 
-> **Status: Stage 5 scheduling implemented locally, pending CI/GHCR verification; renamed from Bunstead to Spacestead on 2027-01-01.** Accounts, spaces, the Bun runtime (immutable versions, build/deploy/rollback, supervised workers, authenticated gateway), the AI builder (configure Anthropic, OpenAI, or an OpenAI-compatible/local model in Settings, then prompt from the home page or per-app Plan/Build/Chat), and scheduling: one-time, interval, daily/weekly/monthly, and cron schedules in IANA timezones invoking app actions directly, with run history. The published image may not include Stage 5 until CI/GHCR verification completes. See the [roadmap](docs/roadmap.md) for the stage gates and [Upgrading from Bunstead](#upgrading-from-bunstead) if you installed under the old name.
+> **Status: Stages 1–5 implemented (Stage 5 scheduling CI/GHCR verified); Stage 6 platform pass implemented locally; renamed from Bunstead to Spacestead on 2027-01-01.** Accounts, spaces, the Bun runtime (immutable versions, build/deploy/rollback, supervised workers, authenticated gateway), the AI builder (configure Anthropic, OpenAI, or an OpenAI-compatible/local model in Settings, then prompt from the home page or per-app Plan/Build/Chat), scheduling (one-time, interval, daily/weekly/monthly, and cron schedules in IANA timezones invoking app actions directly, with run history and optional notification webhooks), plus global search, per-app encrypted secrets, app ZIP export, a backups UI with manual snapshots, an audit log UI, and a system page. See the [roadmap](docs/roadmap.md) for the stage gates, the [blueprint gap analysis](docs/blueprint-gap-analysis.md) for what is deliberately not built, and [Upgrading from Bunstead](#upgrading-from-bunstead) if you installed under the old name.
 
 ## Chosen architecture
 
@@ -45,7 +45,8 @@ Stage 1 proved the packaging path end to end, and Stage 2 adds the multi-user co
 - Unraid template referencing the GHCR image, one web port, and a persistent `/data` volume.
 - Product, architecture, security, design, and roadmap documentation (this repository's `docs/`).
 
-- Scheduling (Stage 5, implemented locally): purpose-built SQLite scheduler (no Oban/Postgres) claiming occurrences idempotently and invoking Bun actions directly, with overlap/missed-run policies, DST-correct timezones, and run history on the Schedules page and per-app tab.
+- Scheduling (Stage 5): purpose-built SQLite scheduler (no Oban/Postgres) claiming occurrences idempotently and invoking Bun actions directly, with overlap/missed-run policies, DST-correct timezones, run history on the Schedules page and per-app tab, and optional per-schedule notification webhooks (delivery status recorded separately from execution).
+- Platform surfaces (Stage 6 pass): owner-scoped global search (`/search`); per-app secrets encrypted at rest and injected into the worker environment as `SPACESTEAD_SECRET_<NAME>` (Settings → Secrets); app export as a ZIP of source + `app.db` without secrets; Backups page (boot + manual `VACUUM INTO` snapshots, admin download, documented manual restore); audit log UI; System page with counts, storage and worker status.
 
 Each stage ends at a feedback gate before the next begins. The [roadmap](docs/roadmap.md) defines what "done" means at each gate so progress claims stay checkable.
 

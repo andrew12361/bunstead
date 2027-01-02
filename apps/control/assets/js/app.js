@@ -33,7 +33,7 @@ const liveSocket = new LiveSocket("/live", Socket, {
 })
 
 // Show progress bar on live navigation and form submits
-topbar.config({barColors: {0: "#ffe165"}, shadowColor: "rgba(0, 0, 0, .3)"})
+topbar.config({barColors: {0: "#c05621"}, shadowColor: "rgba(0, 0, 0, .3)"})
 
 // Prompt suggestion chips seed the home prompt box (docs/design.md).
 document.addEventListener("click", event => {
