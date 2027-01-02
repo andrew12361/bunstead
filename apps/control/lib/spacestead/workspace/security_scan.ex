@@ -7,8 +7,9 @@ defmodule Spacestead.Workspace.SecurityScan do
   sandbox or a proof of safety. Checks:
 
   - forbidden APIs (same list the builder validator rejects:
-    filesystem, child_process, process spawning, process.env, eval,
-    Function constructor)
+    filesystem, child_process, process spawning, process.env /
+    Bun.env other than reading the app's own SPACESTEAD_SECRET_<NAME>
+    in server code, eval, Function constructor)
   - dependency allowlist (package.json vs the builder allowlist)
   - secret-shaped literals (API keys / tokens / private keys /
     password assignments) — locations only, values are never echoed
@@ -124,7 +125,11 @@ defmodule Spacestead.Workspace.SecurityScan do
 
     case findings do
       [] ->
-        check("Forbidden APIs", :pass, "No filesystem, process, env, or eval usage found.")
+        check(
+          "Forbidden APIs",
+          :pass,
+          "No filesystem, process, env (beyond SPACESTEAD_SECRET_<NAME> reads in server code), or eval usage found."
+        )
 
       _ ->
         detail =

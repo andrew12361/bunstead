@@ -37,8 +37,11 @@ defmodule Spacestead.Builder.Prompt do
       states visibly.
     - Dependencies are fixed: react, react-dom, zod, @spacestead/app-sdk.
       Do not add packages. Do not edit package.json unless necessary.
-    - Forbidden: filesystem access, child processes, process.env, eval,
-      dynamic code loading. Network fetch from actions is allowed.
+    - Forbidden: filesystem access, child processes, eval, dynamic
+      code loading, and process.env / Bun.env EXCEPT reading this
+      app's own injected secrets in server code only, as
+      process.env.SPACESTEAD_SECRET_<NAME> (never in client code,
+      never any other env var). Network fetch from actions is allowed.
 
     ## Quality bar
     Professional product UI, not a demo: real layout, spacing, typography,

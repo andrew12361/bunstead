@@ -8,6 +8,10 @@ defmodule Spacestead.Workspace.Import do
   - archive ≤ #{5 * 1024 * 1024} bytes, ≤ 100 entries
   - no absolute paths, `..` traversal, backslashes, or symlink entries
   - a single wrapper directory (`my-app/client/...`) is stripped
+  - Spacestead's own export format round-trips: `source/` is stripped
+    and `spacestead-export.json`, `app.db` (data is NOT restored on
+    import — source only), `.gitignore`, `bun.lock`, `node_modules/`,
+    `dist/` and `.git/` entries are skipped without being extracted
   - every remaining file must pass the builder source allowlist
     (`GeneratedFiles.validate_file_list/1`: paths, per-file/total size
     caps, forbidden APIs, dependency allowlist); `__MACOSX/` and
@@ -58,12 +62,12 @@ defmodule Spacestead.Workspace.Import do
          :ok <-
            check(length(entries) <= @max_entries, "Too many entries in ZIP (max #{@max_entries})"),
          :ok <- validate_entries(entries),
-         {:ok, extracted} <- unzip(zip_path) do
+         {:ok, extracted} <- unzip(zip_path, entries) do
       files =
         extracted
         |> Enum.map(fn {name, content} -> %{path: to_string(name), content: content} end)
-        |> Enum.reject(&metadata?(&1.path))
-        |> strip_wrapper()
+        |> Enum.reject(&skippable?(&1.path))
+        |> normalize_paths()
 
       with :ok <- validate_files(files) do
         {:ok, files}
@@ -103,6 +107,10 @@ defmodule Spacestead.Workspace.Import do
 
   defp validate_entries(entries) do
     limits = GeneratedFiles.limits()
+    # Skipped entries (export manifest, app.db, bun.lock, ...) are
+    # never extracted, so their declared sizes don't count against
+    # the source caps — an exported app.db may legitimately be large.
+    kept = Enum.reject(entries, &skippable?(&1.name))
 
     cond do
       Enum.any?(entries, &unsafe_name?(&1.name)) ->
@@ -112,10 +120,10 @@ defmodule Spacestead.Workspace.Import do
       Enum.any?(entries, &symlink?/1) ->
         {:error, "ZIP contains a symlink entry, which is not allowed"}
 
-      Enum.any?(entries, &(&1.size > limits.max_file_bytes and not metadata?(&1.name))) ->
+      Enum.any?(kept, &(&1.size > limits.max_file_bytes)) ->
         {:error, "A file in the ZIP exceeds #{limits.max_file_bytes} bytes"}
 
-      Enum.sum(Enum.map(entries, & &1.size)) > limits.max_total_bytes * 2 ->
+      Enum.sum(Enum.map(kept, & &1.size)) > limits.max_total_bytes * 2 ->
         {:error, "ZIP contents are too large uncompressed"}
 
       true ->
@@ -137,10 +145,48 @@ defmodule Spacestead.Workspace.Import do
   defp metadata?(path),
     do: String.starts_with?(path, "__MACOSX/") or Path.basename(path) == ".DS_Store"
 
-  defp unzip(zip_path) do
-    case :zip.unzip(String.to_charlist(zip_path), [:memory]) do
+  # Entries that are part of an export / a working tree but are not
+  # app source: skipped (and never extracted) rather than rejected.
+  @skip_basenames ~w(spacestead-export.json app.db app.db-wal app.db-shm .gitignore bun.lock)
+  @skip_segments ~w(node_modules dist .git)
+
+  defp skippable?(path) do
+    String.ends_with?(path, "/") or metadata?(path) or Path.basename(path) in @skip_basenames or
+      Enum.any?(String.split(path, "/"), &(&1 in @skip_segments))
+  end
+
+  # Extract only the entries that will actually be imported, so a
+  # large app.db in an export archive is never loaded into memory.
+  defp unzip(zip_path, entries) do
+    wanted =
+      entries
+      |> Enum.reject(&skippable?(&1.name))
+      |> Enum.map(&String.to_charlist(&1.name))
+
+    case :zip.unzip(String.to_charlist(zip_path), [{:file_list, wanted}, :memory]) do
       {:ok, files} -> {:ok, files}
       {:error, _} -> {:error, "Could not extract that ZIP archive"}
+    end
+  end
+
+  # Export archives nest source under `source/`; plain archives may
+  # have one wrapper directory. Handle both (including a wrapper
+  # around an export), then re-check skippables after stripping.
+  defp normalize_paths(files) do
+    files
+    |> strip_source_prefix()
+    |> strip_wrapper()
+    |> strip_source_prefix()
+    |> Enum.reject(&skippable?(&1.path))
+  end
+
+  defp strip_source_prefix(files) do
+    if Enum.any?(files, &String.starts_with?(&1.path, "source/")) do
+      Enum.map(files, fn f ->
+        %{f | path: String.replace_prefix(f.path, "source/", "")}
+      end)
+    else
+      files
     end
   end
 

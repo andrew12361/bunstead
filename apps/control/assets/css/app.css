@@ -10,7 +10,7 @@
 @source "../css";
 @source "../js";
 @source "../../lib/spacestead_web";
-@source "../../_build/dev/phoenix-colocated/spacestead/*/";
+@source "../../_build/*/phoenix-colocated/spacestead/*/";
 
 @plugin "../vendor/heroicons";
 @plugin "daisyui/packages/bundle/daisyui" {

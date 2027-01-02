@@ -218,14 +218,23 @@ defmodule Spacestead.Platform do
     :exit, _ -> false
   end
 
+  # SQLite databases in WAL mode keep recent pages in the -wal file
+  # (plus a -shm index), so the on-disk size is main + sidecars.
   defp file_size(path) when is_binary(path) do
     case File.stat(path) do
-      {:ok, %{size: size}} -> size
+      {:ok, %{size: size}} -> size + sidecar_size(path <> "-wal") + sidecar_size(path <> "-shm")
       _ -> nil
     end
   end
 
   defp file_size(_), do: nil
+
+  defp sidecar_size(path) do
+    case File.stat(path) do
+      {:ok, %{size: size}} -> size
+      _ -> 0
+    end
+  end
 
   defp visible_app_ids(user, admin?) do
     query = from a in App, select: a.id

@@ -1,6 +1,6 @@
 defmodule Spacestead.WorkspaceTest do
   use Spacestead.DataCase, async: false
-  alias Spacestead.{Builder, Fixtures, Registry, Runtime, Settings, Workspace}
+  alias Spacestead.{AppExport, Builder, Fixtures, Registry, Runtime, Settings, Workspace}
   alias Spacestead.Runtime.{Limits, Paths, Worker}
   alias Spacestead.Workspace.{DataBrowser, Import, SecurityScan}
 
@@ -139,6 +139,8 @@ defmodule Spacestead.WorkspaceTest do
     assert {:error, version} = Runtime.deploy_template(app)
     assert version.status == :failed
     assert version.error =~ "Typecheck failed"
+    # First TS diagnostic is in the error string, not only the log.
+    assert version.error =~ "error TS2304"
     assert version.build_log =~ "TS2304"
   end
 
@@ -389,6 +391,126 @@ defmodule Spacestead.WorkspaceTest do
     assert {:error, _} = Import.import_zip(user, space.id, "Evil5", Path.join(tmp, "nope.zip"))
     # No apps were created by rejected imports.
     assert Registry.list_apps(space) |> Enum.map(& &1.name) == ["Counter"]
+  end
+
+  test "security scan allows SPACESTEAD_SECRET reads in server code only" do
+    clean =
+      SecurityScan.scan_files(%{
+        "server/actions.ts" => "const k = process.env.SPACESTEAD_SECRET_API_KEY;",
+        "package.json" => Jason.encode!(%{"dependencies" => %{"zod" => "^4"}})
+      })
+
+    assert clean.status == :pass
+
+    dirty =
+      SecurityScan.scan_files(%{
+        "server/actions.ts" => "const k = process.env.SECRET_KEY_BASE;",
+        "client/src/main.tsx" => "const k = Bun.env.SPACESTEAD_SECRET_API_KEY;",
+        "package.json" => Jason.encode!(%{"dependencies" => %{"zod" => "^4"}})
+      })
+
+    assert dirty.status == :fail
+    by_name = Map.new(dirty.checks, &{&1.name, &1})
+    assert by_name["Forbidden APIs"].detail =~ "process.env"
+    assert by_name["Forbidden APIs"].detail =~ "Bun.env"
+  end
+
+  test "smoke runner env is whitelisted and carries MAX_BODY_BYTES", %{tmp: tmp} do
+    if System.find_executable("bun") == nil do
+      assert true
+    else
+      prev = System.get_env("SECRET_KEY_BASE")
+      System.put_env("SECRET_KEY_BASE", "control-secret-for-test")
+
+      on_exit(fn ->
+        if prev,
+          do: System.put_env("SECRET_KEY_BASE", prev),
+          else: System.delete_env("SECRET_KEY_BASE")
+      end)
+
+      runner = Path.join(tmp, "env-runner.ts")
+
+      File.write!(runner, """
+      const ok =
+        process.env.MAX_BODY_BYTES === "4242" &&
+        process.env.ACTION_TIMEOUT_MS !== undefined &&
+        process.env.SECRET_KEY_BASE === undefined;
+      Bun.serve({
+        hostname: "127.0.0.1",
+        port: Number(process.env.PORT),
+        fetch() {
+          return Response.json({ actions: ok ? [{ name: "getDashboard" }] : [] });
+        },
+      });
+      """)
+
+      dist = Path.join(tmp, "dist-env")
+      File.mkdir_p!(Path.join(dist, "server"))
+      File.write!(Path.join(dist, "server/actions.js"), "// bundle")
+      put_runtime(:runner_path, runner)
+      put_runtime(:typecheck, false)
+      put_runtime(:max_body_bytes, 4242)
+
+      assert {:ok, log} = Spacestead.Runtime.Validation.validate(tmp, dist, :real)
+      assert log =~ "getDashboard"
+    end
+  end
+
+  test "zip import accepts spacestead export format, skipping non-source entries", %{tmp: tmp} do
+    zip =
+      make_zip!(tmp, [
+        {"spacestead-export.json", ~s({"format":"spacestead-app-export-v1"})},
+        # Larger than the per-file source cap: skipped, never extracted.
+        {"app.db", String.duplicate("x", 200_000)},
+        {"source/.gitignore", "node_modules\n"},
+        {"source/bun.lock", "lock"},
+        {"source/node_modules/zod/index.js", "export {}"},
+        {"source/dist/server/actions.js", "// built"},
+        {"source/client/index.html", "<html><body>hi</body></html>"},
+        {"source/server/actions.ts", "export const actions = {};"},
+        {"source/package.json", Jason.encode!(%{"dependencies" => %{"zod" => "^4"}})}
+      ])
+
+    assert {:ok, files} = Import.read_zip(zip)
+    paths = files |> Enum.map(& &1.path) |> Enum.sort()
+    assert paths == ["client/index.html", "package.json", "server/actions.ts"]
+  end
+
+  test "export -> import roundtrip recreates a deployed app", %{
+    user: user,
+    space: space,
+    app: app,
+    tmp: tmp
+  } do
+    {:ok, app, _v1} = Runtime.deploy_template(app)
+    Worker.stop(app.id)
+
+    # A realistically sized app.db (> per-file source cap) rides along.
+    db_path = Paths.db_path(app.id)
+    File.mkdir_p!(Path.dirname(db_path))
+    File.write!(db_path, String.duplicate("d", 200_000))
+
+    assert {:ok, %{binary: binary, filename: filename}} =
+             AppExport.export_zip(user, space.id, app.id)
+
+    assert filename =~ "export.zip"
+    zip_path = Path.join(tmp, "roundtrip.zip")
+    File.write!(zip_path, binary)
+
+    assert {:ok, files} = Import.read_zip(zip_path)
+    paths = Enum.map(files, & &1.path)
+    assert "client/index.html" in paths
+    assert "server/actions.ts" in paths
+    refute Enum.any?(paths, &String.starts_with?(&1, "source/"))
+
+    assert {:ok, imported, version} =
+             Import.import_zip(user, space.id, "Counter Imported", zip_path)
+
+    assert version.status == :deployed
+    assert imported.id != app.id
+    source = File.read!(Path.join(Paths.source_dir(imported.id, 1), "server/actions.ts"))
+    assert source =~ "getDashboard"
+    Worker.stop(imported.id)
   end
 
   test "template gallery lists bundled template and deploys it", %{user: user, space: space} do

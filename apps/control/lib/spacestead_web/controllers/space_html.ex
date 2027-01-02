@@ -64,11 +64,14 @@ defmodule SpacesteadWeb.SpaceHTML do
     """
   end
 
+  # NOTE: plain controller assigns have no __changed__ key, so
+  # Phoenix.Component.assign/2 raises here; merge instead.
   def new(assigns),
-    do: form_page(assign(assigns, title: "New space", action: "/spaces", space: nil))
+    do: form_page(Map.merge(assigns, %{title: "New space", action: "/spaces", space: nil}))
 
   def edit(assigns),
-    do: form_page(assign(assigns, title: "Edit space", action: "/spaces/#{assigns.space.id}"))
+    do:
+      form_page(Map.merge(assigns, %{title: "Edit space", action: "/spaces/#{assigns.space.id}"}))
 
   defp form_page(assigns) do
     ~H"""

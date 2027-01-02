@@ -58,16 +58,28 @@ defmodule Spacestead.Builder do
   def monthly_usage(now \\ DateTime.utc_now()) do
     start = DateTime.new!(Date.new!(now.year, now.month, 1), ~T[00:00:00], "Etc/UTC")
 
-    Repo.one(
-      from r in Run,
-        where: r.inserted_at >= ^start,
-        select: %{
-          runs: count(r.id),
-          input_tokens: coalesce(sum(r.input_tokens), 0),
-          output_tokens: coalesce(sum(r.output_tokens), 0),
-          cost_microusd: coalesce(sum(r.cost_microusd), 0)
-        }
-    )
+    usage =
+      Repo.one(
+        from r in Run,
+          where: r.inserted_at >= ^start,
+          select: %{
+            runs: count(r.id),
+            input_tokens: coalesce(sum(r.input_tokens), 0),
+            output_tokens: coalesce(sum(r.output_tokens), 0),
+            cost_microusd: coalesce(sum(r.cost_microusd), 0)
+          }
+      )
+
+    # Surface how the cost figure is estimated (list price vs the
+    # unknown-model fallback vs local/free) for the usage UI.
+    Map.put(usage, :cost_estimate_label, cost_estimate_label())
+  end
+
+  defp cost_estimate_label do
+    cfg = config()
+    Provider.cost_estimate_label(cfg.model, cfg.base_url)
+  rescue
+    _ -> nil
   end
 
   def budget_exceeded?(config \\ config()) do
@@ -330,7 +342,9 @@ defmodule Spacestead.Builder do
 
   defp record_usage(run, cfg, reply) do
     cost =
-      Provider.estimate_cost_microusd(cfg.model, reply.input_tokens, reply.output_tokens)
+      Provider.estimate_cost_microusd(cfg.model, reply.input_tokens, reply.output_tokens,
+        base_url: cfg.base_url
+      )
 
     update_run!(run, %{
       input_tokens: run.input_tokens + reply.input_tokens,

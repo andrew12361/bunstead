@@ -56,7 +56,7 @@ On Unraid:
 
 1. Install from the Unraid template (or add a container manually) using the GHCR image.
 2. Map a persistent appdata directory to `/data`.
-3. Set the web port and required environment variables (secret key base; AI provider keys are configured in Settings or via SPACESTEAD_AI_* env vars).
+3. Set the web port and required environment variables: `SECRET_KEY_BASE` must be a long random value of at least 64 characters (generate one with `openssl rand -base64 64`; the container refuses to boot without it), and `PHX_HOST` should be the server's IP address or hostname so invite links point at the server instead of `localhost`. AI provider keys are configured in Settings or via SPACESTEAD_AI_* env vars.
 4. Open the web UI and complete first-run setup to create the admin account and first space.
 
 The image is `ghcr.io/andrew12361/spacestead:latest`, with the Unraid template at `unraid/spacestead.xml`.
@@ -73,13 +73,21 @@ working; to move to the new image:
    Do not rename the appdata directory.
 3. Your existing control database (`/data/control/bunstead.db`) is detected
    and kept in use; fresh installs create `spacestead.db`. If you set
-   `DATABASE_PATH` explicitly, leave it as is.
+   `DATABASE_PATH` explicitly, leave it as is (a relative path resolves
+   under `/data`). If both `bunstead.db` and `spacestead.db` exist,
+   `bunstead.db` wins and the container logs a loud warning — set
+   `DATABASE_PATH` explicitly if the other file holds your data.
 4. `BUNSTEAD_*` environment variables are still accepted as aliases;
    `SPACESTEAD_*` wins when both are set. Rename them at your leisure.
 5. Existing generated apps keep running and rebuilding: the image ships a
    `@bunstead/app-sdk` compatibility alias and an `/opt/bunstead` symlink
    for pre-rename app versions. New builds use `@spacestead/app-sdk`.
-6. Sessions and the stored AI provider key survive the rename.
+6. Sessions and the stored AI provider key survive the rename. One
+   exception: `SECRET_KEY_BASE` is now validated (at least 64 characters,
+   not a placeholder). If your existing value is shorter, the container
+   will refuse to boot until you replace it with a generated one — that
+   invalidates sessions and makes stored provider keys/app secrets
+   undecryptable, so re-enter them after the change.
 
 ## Development
 

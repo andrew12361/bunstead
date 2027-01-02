@@ -109,6 +109,17 @@ defmodule SpacesteadWeb.GatewayController do
   end
 
   defp read_limited(conn) do
+    if Map.has_key?(conn.assigns, :gateway_raw_body) do
+      # Cached by CacheBodyReader before Plug.Parsers consumed the
+      # body (JSON/urlencoded). Already capped at @max_body + 1.
+      body = conn.assigns.gateway_raw_body
+      if byte_size(body) <= @max_body, do: {:ok, body, conn}, else: {:error, :too_large}
+    else
+      read_body_limited(conn)
+    end
+  end
+
+  defp read_body_limited(conn) do
     case Plug.Conn.read_body(conn, length: @max_body + 1) do
       {:ok, body, conn} when byte_size(body) <= @max_body -> {:ok, body, conn}
       {:ok, _, _} -> {:error, :too_large}

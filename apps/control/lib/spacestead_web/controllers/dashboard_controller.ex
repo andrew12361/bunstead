@@ -1,6 +1,6 @@
 defmodule SpacesteadWeb.DashboardController do
   use SpacesteadWeb, :controller
-  alias Spacestead.{Accounts, Builder, Registry, Settings, Spaces}
+  alias Spacestead.{Accounts, Builder, Platform, Registry, Settings, Spaces}
 
   def home(conn, _params) do
     user = conn.assigns.current_user
@@ -75,7 +75,11 @@ defmodule SpacesteadWeb.DashboardController do
   def update_settings(conn, %{"settings" => params}) do
     if conn.assigns.current_user.role == :admin do
       case Settings.update_instance_name(params) do
-        {:ok, _} ->
+        {:ok, settings} ->
+          Platform.audit(conn.assigns.current_user, nil, "settings.instance_name_updated", %{
+            instance_name: settings.instance_name
+          })
+
           conn |> put_flash(:info, "Settings saved.") |> redirect(to: "/settings")
 
         {:error, changeset} ->
@@ -108,7 +112,19 @@ defmodule SpacesteadWeb.DashboardController do
         )
 
       case Settings.update_ai_settings(params) do
-        {:ok, _} ->
+        {:ok, settings} ->
+          # Never log the API key itself — only whether it changed.
+          Platform.audit(conn.assigns.current_user, nil, "settings.ai_updated", %{
+            provider: settings.ai_provider,
+            model: settings.ai_model,
+            base_url: settings.ai_base_url,
+            monthly_budget_cents: settings.ai_monthly_budget_cents,
+            confirm_before_deploy: settings.ai_confirm_before_deploy,
+            api_key_changed:
+              is_binary(params["api_key"]) and String.trim(params["api_key"]) != "",
+            api_key_cleared: params["clear_api_key"] in ["true", true]
+          })
+
           conn |> put_flash(:info, "AI provider settings saved.") |> redirect(to: "/settings#ai")
 
         {:error, changeset} ->

@@ -81,7 +81,8 @@ Notification webhooks (Stage 6 pass): a schedule owner may set an http(s) webhoo
 
 - Phoenix and Bun are kept current through image rebuilds; dependency updates are part of release hygiene, checked manually rather than by an always-on watcher unless the owner asks.
 - The control plane follows standard Phoenix practice: hashed passwords, secure session cookies, CSRF protection, rate-limited login, and no default credentials — first-run setup creates the admin account.
-- The image runs as a non-root user, exposes one port, and needs no elevated capabilities.
+- The image runs as a non-root user (Unraid `PUID`/`PGID` 99:100 by default in the template), exposes one port, and needs no elevated capabilities. The entrypoint's root phase only fixes data-directory ownership and drops privileges via `setpriv`; shipped code under `/app` stays owned by the image user and is not writable by the app. The generated release config (which contains `SECRET_KEY_BASE`) lives in a mode-0700 `RELEASE_TMP` directory owned by the runtime user.
+- `SECRET_KEY_BASE` is validated at boot: empty, placeholder, or shorter than 64 bytes refuses to start, with generation instructions in the error. A boot-time control-database backup failure is logged but non-fatal, so a backup problem cannot lock the owner out of the UI needed to fix it.
 
 ## Backup and restore
 

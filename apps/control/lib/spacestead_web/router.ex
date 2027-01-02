@@ -20,6 +20,10 @@ defmodule SpacesteadWeb.Router do
   # SameSite=Lax cookie), JSON + static responses.
   pipeline :gateway do
     plug :fetch_session
+    # require_authenticated_user put_flash/3s before redirecting to
+    # /login; without fetching flash that raised (500) for logged-out
+    # gateway requests.
+    plug :fetch_live_flash
     plug SpacesteadWeb.Plugs.UserAuth, :fetch_current_user
     plug SpacesteadWeb.Plugs.UserAuth, :require_authenticated_user
   end

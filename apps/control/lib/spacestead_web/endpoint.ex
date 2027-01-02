@@ -30,6 +30,10 @@ defmodule SpacesteadWeb.Endpoint do
     from: :spacestead,
     gzip: not code_reloading?,
     only: SpacesteadWeb.static_paths(),
+    # Digested root files (favicon-<digest>.svg, robots-<digest>.txt)
+    # don't match the exact :only names; prefix-match them so
+    # phx.digest output is actually served instead of 404ing.
+    only_matching: ~w(favicon robots),
     raise_on_missing_only: code_reloading?
 
   # Code reloading can be explicitly enabled under the
@@ -51,7 +55,10 @@ defmodule SpacesteadWeb.Endpoint do
   plug Plug.Parsers,
     parsers: [:urlencoded, :multipart, :json],
     pass: ["*/*"],
-    json_decoder: Phoenix.json_library()
+    json_decoder: Phoenix.json_library(),
+    # Cache the raw gateway-actions body before the JSON parser
+    # consumes it; the gateway proxies it verbatim to the worker.
+    body_reader: {SpacesteadWeb.Plugs.CacheBodyReader, :read_body, []}
 
   plug Plug.MethodOverride
   plug Plug.Head

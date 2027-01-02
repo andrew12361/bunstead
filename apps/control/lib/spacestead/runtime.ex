@@ -22,7 +22,7 @@ defmodule Spacestead.Runtime do
       |> AppVersion.changeset(%{version: next, status: :building})
       |> Repo.insert()
 
-    case Builder.build_from_template(app, version) do
+    case build_safely(fn -> Builder.build_from_template(app, version) end) do
       {:ok, attrs} ->
         attrs = put_scan(attrs, app, version)
 
@@ -71,7 +71,9 @@ defmodule Spacestead.Runtime do
         Keyword.get(opts, :manifest, %{})
       )
 
-    case Builder.build_from_files(app, version, base_source, files, manifest) do
+    case build_safely(fn ->
+           Builder.build_from_files(app, version, base_source, files, manifest)
+         end) do
       {:ok, attrs} ->
         attrs = put_scan(attrs, app, version)
 
@@ -94,6 +96,19 @@ defmodule Spacestead.Runtime do
 
         {:error, version}
     end
+  end
+
+  # A build/validation exception (e.g. smoke-gate cleanup failure)
+  # must mark the version failed, never leave it stuck in :building.
+  defp build_safely(fun) do
+    fun.()
+  rescue
+    e ->
+      {:error, "Build failed: " <> Exception.message(e),
+       "[build] exception: " <> Exception.format(:error, e, __STACKTRACE__)}
+  catch
+    kind, reason ->
+      {:error, "Build failed: #{kind} #{inspect(reason)}", "[build] #{kind}: #{inspect(reason)}"}
   end
 
   @doc "Point the app at a ready/deployed version (deploy or rollback) and restart its worker."

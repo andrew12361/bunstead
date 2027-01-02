@@ -83,12 +83,15 @@ defmodule Spacestead.Scheduling do
     )
   end
 
+  # Runs are listed via their app/owner snapshots (falling back to
+  # the live schedule for any pre-snapshot rows), so history of a
+  # deleted schedule stays visible; its `schedule` preload is nil.
   def list_runs_for_app(%App{} = app, limit \\ 50) do
     Repo.all(
       from r in ScheduleRun,
-        join: s in Schedule,
+        left_join: s in Schedule,
         on: s.id == r.schedule_id,
-        where: s.app_id == ^app.id,
+        where: r.app_id == ^app.id or s.app_id == ^app.id,
         order_by: [desc: r.inserted_at],
         limit: ^limit,
         preload: [schedule: {s, [:app]}]
@@ -98,9 +101,9 @@ defmodule Spacestead.Scheduling do
   def list_recent_runs(%User{} = user, limit \\ 50) do
     Repo.all(
       from r in ScheduleRun,
-        join: s in Schedule,
+        left_join: s in Schedule,
         on: s.id == r.schedule_id,
-        where: s.owner_id == ^user.id,
+        where: r.owner_id == ^user.id or s.owner_id == ^user.id,
         order_by: [desc: r.inserted_at],
         limit: ^limit,
         preload: [schedule: {s, [:app, :space]}]
@@ -197,7 +200,27 @@ defmodule Spacestead.Scheduling do
         {:error, :not_found}
 
       schedule ->
-        case Repo.delete(schedule) do
+        # Retain run history: snapshot the schedule's final
+        # name/app/owner onto its runs; the FK (ON DELETE SET NULL)
+        # nullifies schedule_id instead of cascade-deleting them.
+        result =
+          Repo.transaction(fn ->
+            Repo.update_all(
+              from(r in ScheduleRun, where: r.schedule_id == ^schedule.id),
+              set: [
+                schedule_name: schedule.name,
+                app_id: schedule.app_id,
+                owner_id: schedule.owner_id
+              ]
+            )
+
+            case Repo.delete(schedule) do
+              {:ok, schedule} -> schedule
+              {:error, changeset} -> Repo.rollback(changeset)
+            end
+          end)
+
+        case result do
           {:ok, schedule} ->
             audit(user, schedule.app, "schedule.deleted", %{
               schedule_id: schedule.id,
@@ -206,8 +229,8 @@ defmodule Spacestead.Scheduling do
 
             {:ok, schedule}
 
-          error ->
-            error
+          {:error, changeset} ->
+            {:error, changeset}
         end
     end
   end
@@ -258,6 +281,9 @@ defmodule Spacestead.Scheduling do
 
     run_attrs = %{
       schedule_id: schedule.id,
+      schedule_name: schedule.name,
+      app_id: schedule.app_id,
+      owner_id: schedule.owner_id,
       status: :running,
       trigger: :manual,
       scheduled_for: now,
@@ -388,6 +414,9 @@ defmodule Spacestead.Scheduling do
 
     run_attrs = %{
       schedule_id: schedule.id,
+      schedule_name: schedule.name,
+      app_id: schedule.app_id,
+      owner_id: schedule.owner_id,
       status: status,
       trigger: :scheduled,
       scheduled_for: occurrence,

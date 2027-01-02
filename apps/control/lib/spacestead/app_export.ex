@@ -57,8 +57,8 @@ defmodule Spacestead.AppExport do
       "includes" => %{"source" => true, "app_db" => has_db?, "secrets" => false},
       "note" =>
         "Source + app.db only. Secrets, build output, logs, schedules and " <>
-          "builder history are not included. Re-import is not implemented yet; " <>
-          "this archive is for inspection, backup and migration."
+          "builder history are not included. This archive can be re-imported " <>
+          "from the ZIP import (source only; app.db is not restored)."
     }
 
     entries =
@@ -108,7 +108,10 @@ defmodule Spacestead.AppExport do
   end
 
   # Recursive file list under `dir` as {relative, absolute}, skipping
-  # symlinks so an export can never follow a link out of the app dir.
+  # symlinks so an export can never follow a link out of the app dir,
+  # and skipping build/dependency trees that are not source.
+  @skip_dirs ~w(node_modules dist .git)
+
   defp collect_files(dir) do
     if File.dir?(dir), do: walk(dir, dir), else: []
   end
@@ -120,6 +123,7 @@ defmodule Spacestead.AppExport do
           path = Path.join(dir, name)
 
           cond do
+            name in @skip_dirs -> []
             match?({:ok, %File.Stat{type: :symlink}}, File.lstat(path)) -> []
             File.dir?(path) -> walk(base, path)
             File.regular?(path) -> [{Path.relative_to(path, base), path}]

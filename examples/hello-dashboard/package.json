@@ -14,7 +14,7 @@
   "name": "@spacestead/example-hello-dashboard",
   "private": true,
   "scripts": {
-    "build": "bun build ./client/index.html --minify --outdir ./dist/client && bun build ./server/actions.ts --outdir ./dist/server --target bun --external zod",
+    "build": "bun build ./client/index.html --minify --outdir ./dist/client && bun build ./server/actions.ts --outdir ./dist/server --target bun",
     "test": "bun test",
     "typecheck": "tsc --noEmit"
   },

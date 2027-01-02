@@ -183,6 +183,17 @@ Implemented in the platform pass (locally; gate pending):
 - Per-app secrets: AES-GCM encrypted at rest, masked write-only UI,
   injected to the worker env as `SPACESTEAD_SECRET_<NAME>`, audited.
 - Schedule notification webhooks (see Stage 5 above).
+- Packaging hardening pass (implemented locally; CI verification pending):
+  boot as Unraid 99:100 fixed (`RELEASE_TMP` under `/tmp`, chowned by the
+  entrypoint), `procps`/`kill` in the runtime image, `SECRET_KEY_BASE`
+  length/placeholder validation, non-fatal boot backup, baked
+  `SPACESTEAD_*` path variables removed so `BUNSTEAD_*` aliases are not
+  shadowed, both-databases warning, relative `DATABASE_PATH` anchored
+  under the data dir, Unraid template `PHX_HOST` guidance with advanced
+  `PHX_URL_PORT`/`PHX_SCHEME` and no `PORT` variable, ownership fixing
+  only on mismatch, 120s healthcheck start period, and a CI smoke job
+  that boots the built image as 99:100, completes setup, deploys the
+  template, and posts an increment action.
 
 Still planned / documented out of the minimum (rationale in
 [blueprint-gap-analysis.md](blueprint-gap-analysis.md)):

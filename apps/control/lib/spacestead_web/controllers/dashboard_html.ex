@@ -208,6 +208,9 @@ defmodule SpacesteadWeb.DashboardHTML do
             This month: {@ai_usage.runs} runs · {@ai_usage.input_tokens + @ai_usage.output_tokens} tokens · est. {Spacestead.AI.Provider.format_usd(
               @ai_usage.cost_microusd
             )} of {Spacestead.AI.Provider.format_usd(@ai_config.monthly_budget_cents * 10_000)} budget
+            <span :if={@ai_usage[:cost_estimate_label]} style="color: var(--bs-muted)">
+              ({@ai_usage.cost_estimate_label})
+            </span>
           </p>
           <form action="/settings/ai" method="post" id="ai-settings-form" class="mt-5">
             <.csrf_input />

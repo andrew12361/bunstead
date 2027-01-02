@@ -360,6 +360,38 @@ defmodule Spacestead.SchedulingTest do
     end
   end
 
+  describe "delete retains run history" do
+    test "runs survive schedule deletion with snapshots and stay listable", %{
+      user: user,
+      space: space,
+      app: app
+    } do
+      Application.put_env(:spacestead, :fake_invoker_result, {:ok, %{"temp" => 72}})
+      schedule = create!(user, space, app)
+      assert {:ok, run} = Scheduling.run_now(user, schedule.id)
+      assert run.status == :succeeded
+      assert run.schedule_name == schedule.name
+      assert run.app_id == app.id
+      assert run.owner_id == user.id
+
+      assert {:ok, _deleted} = Scheduling.delete_schedule(user, schedule.id)
+      assert Scheduling.get_schedule(user, schedule.id) == nil
+
+      retained = Repo.get!(ScheduleRun, run.id)
+      assert retained.schedule_id == nil
+      assert retained.schedule_name == schedule.name
+      assert retained.status == :succeeded
+      assert Jason.decode!(retained.output_json) == %{"temp" => 72}
+
+      assert [%ScheduleRun{id: id, schedule: nil, schedule_name: name}] =
+               Scheduling.list_runs_for_app(app)
+
+      assert id == run.id
+      assert name == schedule.name
+      assert [%ScheduleRun{id: ^id}] = Scheduling.list_recent_runs(user)
+    end
+  end
+
   describe "stale run recovery" do
     test "runs stuck in running are marked failed", %{user: user, space: space, app: app} do
       schedule = create!(user, space, app)

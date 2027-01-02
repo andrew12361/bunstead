@@ -4,7 +4,7 @@ defmodule Spacestead.Runtime.Builder do
   builds client + server with Bun. Synchronous with a timeout; failures
   mark the version failed and keep the previous deployed version serving.
   """
-  alias Spacestead.Runtime.{Limits, Paths, Validation}
+  alias Spacestead.Runtime.{Env, Limits, Paths, Validation}
 
   @exclude ~w(dist .git node_modules test)
 
@@ -140,6 +140,9 @@ defmodule Spacestead.Runtime.Builder do
 
     commands = [
       [bun, "build", "./client/index.html", "--minify", "--outdir", Path.join(dist, "client")],
+      # No --external: the bundle lands in /data/.../dist/server with
+      # no node_modules ancestor, and the worker spawns Bun with
+      # --no-install, so zod (and the SDK) must be bundled in.
       [
         bun,
         "build",
@@ -147,9 +150,7 @@ defmodule Spacestead.Runtime.Builder do
         "--outdir",
         Path.join(dist, "server"),
         "--target",
-        "bun",
-        "--external",
-        "zod"
+        "bun"
       ]
     ]
 
@@ -165,7 +166,7 @@ defmodule Spacestead.Runtime.Builder do
     task =
       Task.async(fn ->
         try do
-          System.cmd(exe, args, cd: cd, stderr_to_stdout: true)
+          System.cmd(exe, args, cd: cd, stderr_to_stdout: true, env: Env.system_env())
         rescue
           e -> {Exception.message(e), 127}
         end

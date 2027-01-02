@@ -15,7 +15,29 @@ defmodule Spacestead.BootBackup do
 
   @impl true
   def init(_opts) do
-    if Application.get_env(:spacestead, :boot_backup, false), do: backup!()
+    # A failed boot backup (read-only/full disk, corrupt source, locked
+    # database) must never take the whole application down with it: log
+    # loudly and continue booting. The backup is a safety net, not a
+    # prerequisite — refusing to start would turn a recoverable problem
+    # into an outage and block the very UI used to fix it.
+    if Application.get_env(:spacestead, :boot_backup, false) do
+      try do
+        backup!()
+      rescue
+        error ->
+          Logger.error(
+            "boot backup failed, continuing without a pre-migration snapshot: " <>
+              Exception.format(:error, error, __STACKTRACE__)
+          )
+      catch
+        kind, reason ->
+          Logger.error(
+            "boot backup failed (#{kind}), continuing without a pre-migration snapshot: " <>
+              inspect(reason)
+          )
+      end
+    end
+
     {:ok, %{}}
   end
 

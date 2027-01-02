@@ -9,7 +9,7 @@ defmodule Spacestead.Accounts.User do
     field :email, :string
     field :display_name, :string
     field :role, Ecto.Enum, values: [:admin, :member], default: :member
-    field :password_hash, :string
+    field :password_hash, :string, redact: true
     field :password, :string, virtual: true, redact: true
     field :failed_login_count, :integer, default: 0
     field :locked_until, :utc_datetime

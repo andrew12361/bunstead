@@ -10,7 +10,7 @@ defmodule Spacestead.Runtime.Worker do
   the container user (see docs/security.md).
   """
   use GenServer
-  alias Spacestead.Runtime.{Limits, Paths}
+  alias Spacestead.Runtime.{Env, Limits, Paths}
   @max_log_lines 200
 
   def child_spec(arg) do
@@ -219,7 +219,9 @@ defmodule Spacestead.Runtime.Worker do
         :exit_status,
         :stderr_to_stdout,
         args: args,
-        env: Enum.map(env, fn {k, v} -> {String.to_charlist(k), String.to_charlist(v)} end)
+        # Whitelist env: ports extend the parent env by default, which
+        # would leak SECRET_KEY_BASE / the AI key to generated code.
+        env: Env.port_env(env)
       ])
 
     state = %{state | port: port, os_port: os_port, status: :starting}
@@ -234,24 +236,37 @@ defmodule Spacestead.Runtime.Worker do
   end
 
   defp command(state, port) do
-    case Keyword.get(Paths.config(), :worker_command) do
-      {exe, args} ->
-        {exe, args,
-         [{"PORT", Integer.to_string(port)}] ++
-           Spacestead.Secrets.worker_env(state.app.id)}
+    # Resource limits the runner enforces (see Runtime.Limits), plus
+    # this app's own secrets. Env.port_env/1 whitelists the rest.
+    limits_env = [
+      {"ACTION_TIMEOUT_MS", Integer.to_string(Limits.get(:action_timeout_ms))},
+      {"MAX_BODY_BYTES", Integer.to_string(Limits.get(:max_body_bytes))}
+    ]
 
-      _ ->
-        env =
-          [
-            {"APP_MODULE", Paths.server_module(state.app.id, state.version.version)},
-            {"APP_DB_PATH", Paths.db_path(state.app.id)},
-            {"APP_ID", state.app.id},
-            {"HOST", "127.0.0.1"},
-            {"PORT", Integer.to_string(port)}
-          ] ++ Spacestead.Secrets.worker_env(state.app.id)
+    secrets_env = Spacestead.Secrets.worker_env(state.app.id)
 
-        {Paths.bun_path(), [Paths.runner_path()], env}
-    end
+    {exe, args, env} =
+      case Keyword.get(Paths.config(), :worker_command) do
+        {exe, args} ->
+          {exe, args, [{"PORT", Integer.to_string(port)}] ++ limits_env ++ secrets_env}
+
+        _ ->
+          env =
+            [
+              {"APP_MODULE", Paths.server_module(state.app.id, state.version.version)},
+              {"APP_DB_PATH", Paths.db_path(state.app.id)},
+              {"APP_ID", state.app.id},
+              {"HOST", "127.0.0.1"},
+              {"PORT", Integer.to_string(port)}
+            ] ++ limits_env ++ secrets_env
+
+          # --no-install: the bundle is self-contained (zod included);
+          # never let Bun fetch packages from the network at runtime.
+          {Paths.bun_path(), ["--no-install", Paths.runner_path()], env}
+      end
+
+    {exe, args} = Limits.wrap_memory(exe, args)
+    {exe, args, env}
   end
 
   defp check_health(state) do
@@ -287,22 +302,36 @@ defmodule Spacestead.Runtime.Worker do
     %{state | idle_timer: Process.send_after(self(), :idle_stop, idle)}
   end
 
+  # Best-effort terminate: `kill` may be missing (no procps in a slim
+  # image -> ErlangError :enoent) and the port may already be closed.
+  # Neither may raise out of terminate/idle-stop, and the port is
+  # always closed.
   defp kill_runner(state) do
     if state.os_port do
-      case Port.info(state.os_port, :os_pid) do
-        {:os_pid, pid} ->
-          System.cmd("kill", ["-TERM", Integer.to_string(pid)], stderr_to_stdout: true)
+      try do
+        case Port.info(state.os_port, :os_pid) do
+          {:os_pid, pid} ->
+            System.cmd("kill", ["-TERM", Integer.to_string(pid)], stderr_to_stdout: true)
 
-        _ ->
-          :ok
+          _ ->
+            :ok
+        end
+      rescue
+        _ -> :ok
+      after
+        close_port(state.os_port)
       end
-
-      Port.close(state.os_port)
     end
 
     %{state | os_port: nil, status: :stopped}
   rescue
     _ -> %{state | os_port: nil, status: :stopped}
+  end
+
+  defp close_port(port) do
+    Port.close(port)
+  rescue
+    _ -> :ok
   end
 
   defp add_log(state, line) do

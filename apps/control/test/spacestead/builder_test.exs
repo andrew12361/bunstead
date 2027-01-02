@@ -1,7 +1,7 @@
 defmodule Spacestead.BuilderTest do
   use Spacestead.DataCase, async: false
   alias Spacestead.{Builder, Fixtures, Registry, Runtime, Settings}
-  alias Spacestead.AI.Config
+  alias Spacestead.AI.{Config, Provider}
   alias Spacestead.Builder.GeneratedFiles
 
   setup do
@@ -185,6 +185,91 @@ defmodule Spacestead.BuilderTest do
 
     assert "builder.run_started" in actions
     assert "builder.run_succeeded" in actions
+  end
+
+  test "app secrets are readable in server code, other env access stays forbidden" do
+    ok = [
+      %{path: "server/actions.ts", content: "const k = process.env.SPACESTEAD_SECRET_API_KEY;"},
+      %{path: "server/actions.ts", content: "const k = Bun.env.SPACESTEAD_SECRET_API_KEY;"},
+      %{
+        path: "server/actions.ts",
+        content: ~s(const k = process.env["SPACESTEAD_SECRET_API_KEY"];)
+      }
+    ]
+
+    for files <- ok do
+      assert :ok = GeneratedFiles.validate_file_list([files])
+      assert GeneratedFiles.forbidden_findings(files.path, files.content) == []
+    end
+
+    forbidden = [
+      "const k = process.env.SECRET_KEY_BASE;",
+      "const k = process.env.SPACESTEAD_AI_API_KEY;",
+      "const all = process.env;",
+      "const { SPACESTEAD_SECRET_API_KEY } = process.env;",
+      "const k = Bun.env.HOME;",
+      "const k = process.env.SPACESTEAD_SECRET_api_key;",
+      "const k = process.env.SPACESTEAD_SECRET_API_KEY || process.env.PORT;"
+    ]
+
+    for content <- forbidden do
+      assert {:error, msg} =
+               GeneratedFiles.validate_file_list([%{path: "server/actions.ts", content: content}]),
+             "expected #{inspect(content)} to be rejected"
+
+      assert msg =~ "forbidden"
+    end
+
+    # Client code ships to the browser: secrets are server-only.
+    assert {:error, _} =
+             GeneratedFiles.validate_file_list([
+               %{
+                 path: "client/src/main.tsx",
+                 content: "const k = process.env.SPACESTEAD_SECRET_API_KEY;"
+               }
+             ])
+
+    assert Spacestead.Builder.Prompt.system_prompt(:build) =~
+             "process.env.SPACESTEAD_SECRET_<NAME>"
+  end
+
+  test "unknown models estimate at the fallback rate, local endpoints are free" do
+    # Known list price unchanged.
+    assert Provider.estimate_cost_microusd("claude-sonnet-4-5", 1000, 500) == 10_500
+    # Unknown model: fallback $5/$25 per Mtok, so the cap can trip.
+    assert Provider.estimate_cost_microusd("totally-unknown-model", 1000, 500) == 17_500
+    assert Provider.estimate_cost_microusd(nil, 1000, 500) == 17_500
+    # Recognizably local endpoints really are $0.
+    assert Provider.estimate_cost_microusd("llama3.1", 1000, 500,
+             base_url: "http://localhost:11434/v1"
+           ) == 0
+
+    assert Provider.estimate_cost_microusd("llama3.1", 1000, 500,
+             base_url: "http://192.168.1.50:11434/v1"
+           ) == 0
+
+    assert Provider.cost_estimate_label("totally-unknown-model") =~ "fallback rate"
+    assert Provider.cost_estimate_label("llama3.1", "http://127.0.0.1:11434") =~ "local"
+    assert Provider.cost_estimate_label("gpt-4o") =~ "list prices"
+    assert Builder.monthly_usage().cost_estimate_label =~ "list prices"
+  end
+
+  test "budget cap trips for an unknown model via the fallback estimate", %{
+    user: user,
+    app: app
+  } do
+    {:ok, _} =
+      Settings.update_ai_settings(%{
+        "ai_model" => "totally-unknown-model",
+        "ai_monthly_budget_cents" => 1
+      })
+
+    # Fake provider: 1000 in / 500 out at fallback = 17500 microusd > 1 cent.
+    assert {:ok, run} = Builder.start_run(user, app, :chat, "hi", sync: true)
+    assert run.status == :succeeded
+    assert run.cost_microusd == 17_500
+    assert {:error, :budget_exceeded} = Builder.start_run(user, app, :chat, "again", sync: true)
+    assert Builder.monthly_usage().cost_estimate_label =~ "fallback rate"
   end
 
   defp wait_for_run(id, tries \\ 50) do

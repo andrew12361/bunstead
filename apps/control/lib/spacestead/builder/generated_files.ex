@@ -17,9 +17,20 @@ defmodule Spacestead.Builder.GeneratedFiles do
     {~r/child_process/, "child_process"},
     {~r/Bun\.spawn|spawnSync/, "process spawning"},
     {~r/process\.env/, "process.env"},
+    {~r/Bun\.env/, "Bun.env"},
     {~r/\beval\s*\(/, "eval"},
     {~r/new\s+Function\s*\(/, "Function constructor"}
   ]
+
+  # The one documented env access: an app reading its OWN injected
+  # secret in server code, e.g. process.env.SPACESTEAD_SECRET_API_KEY
+  # (or the Bun.env equivalent, dot or quoted-bracket form). Allowed
+  # occurrences are scrubbed before the forbidden scan; any other
+  # process.env / Bun.env use (whole-object, destructuring, other
+  # names, client code where it would ship to the browser) stays
+  # forbidden.
+  @allowed_secret_env ~r/\b(?:process|Bun)\.env\.SPACESTEAD_SECRET_[A-Z][A-Z0-9_]*(?![A-Za-z0-9_$])/
+  @allowed_secret_env_bracket ~r/\b(?:process|Bun)\.env\[\s*["']SPACESTEAD_SECRET_[A-Z][A-Z0-9_]*["']\s*\]/
 
   @doc "Caps shared by builder output, hand edits, and ZIP import."
   def limits,
@@ -69,7 +80,16 @@ defmodule Spacestead.Builder.GeneratedFiles do
 
   @doc "Forbidden-API findings in one file: `[%{path, label}]` (empty = clean)."
   def forbidden_findings(path, content) when is_binary(content) do
-    for {regex, label} <- @forbidden, Regex.match?(regex, content) do
+    scrubbed =
+      if is_binary(path) and String.starts_with?(path, "server/") do
+        content
+        |> String.replace(@allowed_secret_env, "undefined")
+        |> String.replace(@allowed_secret_env_bracket, "undefined")
+      else
+        content
+      end
+
+    for {regex, label} <- @forbidden, Regex.match?(regex, scrubbed) do
       %{path: path, label: label}
     end
   end
@@ -188,9 +208,9 @@ defmodule Spacestead.Builder.GeneratedFiles do
   defp validate_file(_), do: {:error, "Each file needs string path and content"}
 
   defp check_forbidden(path, content) do
-    case Enum.find(@forbidden, fn {regex, _} -> Regex.match?(regex, content) end) do
-      {_, label} -> {:error, "#{path} uses forbidden #{label}"}
-      nil -> :ok
+    case forbidden_findings(path, content) do
+      [%{label: label} | _] -> {:error, "#{path} uses forbidden #{label}"}
+      [] -> :ok
     end
   end
 

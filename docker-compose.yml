@@ -9,16 +9,25 @@ services:
     container_name: spacestead
     restart: unless-stopped
     ports:
+      # Host port (PORT in .env) -> container port. The container always
+      # listens on 4000; do not change the right-hand side.
       - "${PORT:-4000}:4000"
     environment:
       PHX_SERVER: "true"
       PORT: "4000"
+      # Hostname/IP used to build absolute URLs (invite links). On a LAN
+      # server set PHX_HOST in .env to the server's IP/hostname, or invite
+      # links will point at localhost. PHX_URL_PORT/PHX_SCHEME only matter
+      # behind a reverse proxy (e.g. https + 443); empty = defaults.
       PHX_HOST: "${PHX_HOST:-localhost}"
+      PHX_URL_PORT: "${PHX_URL_PORT:-}"
+      PHX_SCHEME: "${PHX_SCHEME:-}"
       SECRET_KEY_BASE: "${SECRET_KEY_BASE:?set SECRET_KEY_BASE in .env (see .env.example)}"
-      # DATABASE_PATH intentionally unset: an existing
-      # /data/control/bunstead.db (pre-rename) keeps being used;
-      # fresh installs create /data/control/spacestead.db.
-      SPACESTEAD_DATA_DIR: /data
+      # DATABASE_PATH and SPACESTEAD_DATA_DIR intentionally unset: the
+      # defaults are /data and an existing /data/control/bunstead.db
+      # (pre-rename) keeps being used; fresh installs create
+      # /data/control/spacestead.db. Setting SPACESTEAD_* here would also
+      # shadow any legacy BUNSTEAD_* values.
       PUID: "${PUID:-1000}"
       PGID: "${PGID:-1000}"
     volumes:
@@ -33,7 +42,7 @@ services:
         - "const r = await fetch('http://127.0.0.1:4000/health'); process.exit(r.ok ? 0 : 1)"
       interval: 30s
       timeout: 5s
-      start_period: 40s
+      start_period: 120s
       retries: 3
     # No Docker socket, no privileged mode: generated Bun apps run as
     # supervised processes inside this container.

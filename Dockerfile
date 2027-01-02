@@ -71,6 +71,11 @@ COPY apps/control/priv priv
 COPY apps/control/lib lib
 COPY apps/control/assets assets
 
+# NOTE: there is deliberately no apps/control/rel/ yet. If one is added
+# (rel/env.sh.eex, rel/vm.args.eex, rel/overlays/), it must be COPYed here
+# before `mix release` or it will silently not ship in the image:
+#   COPY apps/control/rel rel
+
 # Compile, build+digest assets, then assemble the release.
 RUN mix compile
 RUN mix assets.deploy
@@ -82,9 +87,13 @@ RUN mix release
 # ---------------------------------------------------------------------------
 FROM ${RUNNER_IMAGE} AS runtime
 
+# procps provides /usr/bin/kill: Debian slim's util-linux is built with
+# --disable-kill, and the runtime shells out to `kill -TERM <pid>` to stop
+# Bun workers. Without it worker shutdown/validation cleanup fails.
+# util-linux provides setpriv for the entrypoint's privilege drop.
 RUN apt-get update -y \
  && apt-get install -y --no-install-recommends \
-      libstdc++6 openssl libncurses6 locales ca-certificates util-linux \
+      libstdc++6 openssl libncurses6 locales ca-certificates util-linux procps \
  && apt-get clean \
  && rm -rf /var/lib/apt/lists/* \
  && sed -i '/en_US.UTF-8/s/^# //g' /etc/locale.gen \
@@ -96,15 +105,20 @@ ENV LANG=en_US.UTF-8 \
     MIX_ENV=prod \
     PHX_SERVER=true \
     PORT=4000 \
-    # DATABASE_PATH intentionally unset: runtime.exs picks an existing
-    # control/bunstead.db (pre-rename installs) or control/spacestead.db.
-    SPACESTEAD_DATA_DIR=/data \
-    SPACESTEAD_HOME=/opt/spacestead \
-    SPACESTEAD_TEMPLATE_DIR=/opt/spacestead/examples/hello-dashboard \
-    SPACESTEAD_RUNNER_PATH=/opt/spacestead/packages/runner/dist/cli.js \
-    SPACESTEAD_SDK_DIR=/opt/spacestead/packages/app-sdk \
-    SPACESTEAD_BUN_PATH=/usr/local/bin/bun \
+    # The release script writes generated sys.config/vm.args under
+    # RELEASE_TMP (default: /app/tmp, owned by the image's 1000:1000 user).
+    # Under Unraid's PUID/PGID 99:100 that directory is not writable and the
+    # release fails to boot, so point it at a tmp dir the entrypoint
+    # creates and chowns to PUID:PGID on every start. It holds the
+    # generated config (including SECRET_KEY_BASE), hence mode 0700 there.
+    RELEASE_TMP=/tmp/spacestead-release \
     HOME=/data
+# DATABASE_PATH and the SPACESTEAD_* path variables (DATA_DIR, HOME,
+# TEMPLATE_DIR, RUNNER_PATH, SDK_DIR, BUN_PATH) are intentionally NOT baked
+# in: the code defaults already match this image layout (/data,
+# /opt/spacestead, bun on PATH — see runtime/paths.ex and config/runtime.exs),
+# and baking SPACESTEAD_* values would shadow a user's legacy BUNSTEAD_*
+# customizations, since SPACESTEAD_* wins when both are set.
 
 # Default non-root runtime identity. The entrypoint starts as root only to
 # fix /data ownership for PUID/PGID (Unraid template defaults to 99:100),
@@ -144,7 +158,7 @@ VOLUME ["/data"]
 
 # /health is served by the Phoenix control plane. Bun's fetch avoids
 # shipping curl/wget just for the healthcheck.
-HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=3 \
   CMD bun -e "const r = await fetch('http://127.0.0.1:' + (process.env.PORT || 4000) + '/health'); process.exit(r.ok ? 0 : 1)"
 
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

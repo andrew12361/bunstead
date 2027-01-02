@@ -185,7 +185,7 @@ defmodule SpacesteadWeb.ScheduleHTML do
                   <input type="hidden" name="return_to" value={@return_to} />
                   <button
                     class="bs-btn bs-btn-sm bs-btn-danger"
-                    onclick={"return confirm('Delete schedule #{schedule.name}? Its run history goes too.')"}
+                    onclick={"return confirm('Delete schedule #{schedule.name}? Its run history is retained.')"}
                   >
                     Delete
                   </button>
@@ -224,9 +224,12 @@ defmodule SpacesteadWeb.ScheduleHTML do
               <span class="block text-sm" style="color: var(--bs-muted)">{run.trigger}</span>
             </td>
             <td :if={@show_schedule}>
-              {run.schedule.name}
-              <span class="block text-sm" style="color: var(--bs-muted)">
+              {(run.schedule && run.schedule.name) || run.schedule_name || "Deleted schedule"}
+              <span :if={run.schedule} class="block text-sm" style="color: var(--bs-muted)">
                 {run.schedule.app.name} · {run.schedule.action_name}
+              </span>
+              <span :if={!run.schedule} class="block text-sm" style="color: var(--bs-muted)">
+                Schedule deleted — history retained
               </span>
             </td>
             <td><.status_pill status={run.status} /></td>

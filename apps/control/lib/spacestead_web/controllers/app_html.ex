@@ -575,19 +575,25 @@ defmodule SpacesteadWeb.AppHTML do
     """
   end
 
+  # NOTE: plain controller assigns have no __changed__ key, so
+  # Phoenix.Component.assign/2 raises here; merge instead.
   def new(assigns),
     do:
       form_page(
-        assign(assigns, title: "New app", action: "/spaces/#{assigns.space.id}/apps", app: nil)
+        Map.merge(assigns, %{
+          title: "New app",
+          action: "/spaces/#{assigns.space.id}/apps",
+          app: nil
+        })
       )
 
   def edit(assigns),
     do:
       form_page(
-        assign(assigns,
+        Map.merge(assigns, %{
           title: "Edit app",
           action: "/spaces/#{assigns.space.id}/apps/#{assigns.app.id}"
-        )
+        })
       )
 
   def import_form(assigns) do
@@ -608,7 +614,9 @@ defmodule SpacesteadWeb.AppHTML do
           (a single wrapper folder is fine). Files are checked against the same
           allowlist as AI-generated code — paths, size caps, forbidden APIs, and
           dependency allowlist — layered over the bundled template, then built and
-          deployed as v1. Max 5 MB archive.
+          deployed as v1. Max 5 MB archive. Note: an exported <code>app.db</code>
+          in the ZIP is <strong>not restored</strong> — import is source-only and the
+          new app starts with a fresh database.
         </p>
         <div :if={@error} class="bs-alert bs-alert-error mt-4" role="alert">{@error}</div>
         <form

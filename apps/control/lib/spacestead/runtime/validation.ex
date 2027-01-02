@@ -22,7 +22,7 @@ defmodule Spacestead.Runtime.Validation do
   in runtime config disables a gate explicitly (logged).
   """
 
-  alias Spacestead.Runtime.{Limits, Paths}
+  alias Spacestead.Runtime.{Env, Limits, Paths}
 
   @doc """
   Run gates for a staged build. `mode: :injected_only` runs only gates
@@ -55,12 +55,35 @@ defmodule Spacestead.Runtime.Validation do
         end
 
       case result do
-        {:ok, gate_log} -> {:cont, {:ok, log <> gate_log}}
-        {:error, message, gate_log} -> {:halt, {:error, message, log <> gate_log}}
-        {:error, message} -> {:halt, {:error, message, log}}
+        {:ok, gate_log} ->
+          {:cont, {:ok, log <> gate_log}}
+
+        {:error, message, gate_log} ->
+          {:halt, {:error, enrich_error(name, message, gate_log), log <> gate_log}}
+
+        {:error, message} ->
+          {:halt, {:error, message, log}}
       end
     end)
   end
+
+  # The version's error string should carry the first TS diagnostic,
+  # not just "exit 2" with the detail buried in the build log.
+  defp enrich_error(:typecheck, message, gate_log) do
+    case first_error_line(gate_log) do
+      line when is_binary(line) ->
+        if Regex.match?(~r/error TS\d+/, line) and not String.contains?(message, line) do
+          message <> " — " <> line
+        else
+          message
+        end
+
+      _ ->
+        message
+    end
+  end
+
+  defp enrich_error(_name, message, _gate_log), do: message
 
   # --- typecheck ---
 
@@ -80,7 +103,7 @@ defmodule Spacestead.Runtime.Validation do
 
         case run_with_timeout(
                Paths.bun_path(),
-               [tsc, "--noEmit", "-p", "tsconfig.json"],
+               ["--no-install", tsc, "--noEmit", "-p", "tsconfig.json"],
                source,
                timeout
              ) do
@@ -88,7 +111,15 @@ defmodule Spacestead.Runtime.Validation do
             {:ok, "[typecheck] tsc --noEmit passed\n" <> out}
 
           {:error, message, out} ->
-            {:error, "Typecheck failed: " <> message, "[typecheck]\n" <> out}
+            # Surface the first TS error in the version's error string
+            # itself, not only buried in the build log.
+            detail =
+              case first_error_line(out) do
+                nil -> message
+                line -> line <> " (" <> message <> ")"
+              end
+
+            {:error, "Typecheck failed: " <> detail, "[typecheck]\n" <> out}
         end
     end
   end
@@ -129,10 +160,13 @@ defmodule Spacestead.Runtime.Validation do
       {"APP_ID", "smoke-check"},
       {"HOST", "127.0.0.1"},
       {"PORT", Integer.to_string(port)},
-      {"ACTION_TIMEOUT_MS", Integer.to_string(Limits.get(:action_timeout_ms))}
+      {"ACTION_TIMEOUT_MS", Integer.to_string(Limits.get(:action_timeout_ms))},
+      {"MAX_BODY_BYTES", Integer.to_string(Limits.get(:max_body_bytes))}
     ]
 
-    {exe, args} = Limits.wrap_memory(Paths.bun_path(), [Paths.runner_path()])
+    # --no-install: bundle is self-contained; no network fetches.
+    {exe, args} =
+      Limits.wrap_memory(Paths.bun_path(), ["--no-install", Paths.runner_path()])
 
     os_port =
       Port.open({:spawn_executable, exe}, [
@@ -140,7 +174,9 @@ defmodule Spacestead.Runtime.Validation do
         :exit_status,
         :stderr_to_stdout,
         args: args,
-        env: Enum.map(env, fn {k, v} -> {String.to_charlist(k), String.to_charlist(v)} end)
+        # Whitelist env: never leak control-plane secrets into the
+        # smoke runner (ports extend the parent env by default).
+        env: Env.port_env(env)
       ])
 
     try do
@@ -249,18 +285,40 @@ defmodule Spacestead.Runtime.Validation do
     end
   end
 
+  # Best-effort terminate: `kill` may be missing (no procps in a slim
+  # image -> ErlangError :enoent). Cleanup failure must never raise
+  # and turn a finished smoke check into a stuck/failed deploy; the
+  # port is always closed.
   defp kill_port(os_port) do
-    case Port.info(os_port, :os_pid) do
-      {:os_pid, pid} ->
-        System.cmd("kill", ["-TERM", Integer.to_string(pid)], stderr_to_stdout: true)
+    try do
+      case Port.info(os_port, :os_pid) do
+        {:os_pid, pid} ->
+          System.cmd("kill", ["-TERM", Integer.to_string(pid)], stderr_to_stdout: true)
 
-      _ ->
-        :ok
+        _ ->
+          :ok
+      end
+    rescue
+      _ -> :ok
+    after
+      try do
+        Port.close(os_port)
+      rescue
+        _ -> :ok
+      end
     end
 
-    Port.close(os_port)
-  rescue
-    _ -> :ok
+    :ok
+  end
+
+  # First TypeScript diagnostic line, else first non-empty line.
+  defp first_error_line(out) do
+    lines = out |> String.split("\n") |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))
+
+    line =
+      Enum.find(lines, &Regex.match?(~r/error TS\d+/, &1)) || List.first(lines)
+
+    line && String.slice(line, 0, 300)
   end
 
   defp free_port do
@@ -274,7 +332,7 @@ defmodule Spacestead.Runtime.Validation do
     task =
       Task.async(fn ->
         try do
-          System.cmd(exe, args, cd: cd, stderr_to_stdout: true)
+          System.cmd(exe, args, cd: cd, stderr_to_stdout: true, env: Env.system_env())
         rescue
           e -> {Exception.message(e), 127}
         end

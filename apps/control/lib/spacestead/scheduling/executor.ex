@@ -37,56 +37,18 @@ defmodule Spacestead.Scheduling.Executor do
     if run.status != :running do
       run
     else
-      schedule = Repo.get!(Schedule, run.schedule_id)
-      app = Repo.get!(App, schedule.app_id)
-      started = System.monotonic_time(:millisecond)
-      run = update_run!(run, %{started_at: run.started_at || now()})
+      schedule = run.schedule_id && Repo.get(Schedule, run.schedule_id)
 
-      result =
-        try do
-          invoker().invoke(app, schedule.action_name, run.input,
-            request_id: run.request_id,
-            timeout_ms: action_timeout_ms()
-          )
-        rescue
-          e -> {:error, "Action invocation raised: #{Exception.message(e)}"}
-        catch
-          kind, reason -> {:error, "Action invocation #{kind}: #{inspect(reason)}"}
-        end
-
-      duration = System.monotonic_time(:millisecond) - started
-
-      finished =
-        case result do
-          {:ok, output} ->
-            update_run!(run, %{
-              status: :succeeded,
-              output_json: cap_output(output),
-              error: nil,
-              finished_at: now(),
-              duration_ms: duration
-            })
-
-          {:error, message} ->
-            update_run!(run, %{
-              status: :failed,
-              error: message |> to_string() |> String.slice(0, @max_error_chars),
-              finished_at: now(),
-              duration_ms: duration
-            })
-
-          other ->
-            update_run!(run, %{
-              status: :failed,
-              error: "Invoker returned unexpected result: #{inspect(other)}",
-              finished_at: now(),
-              duration_ms: duration
-            })
-        end
-
-      # Notification delivery is recorded separately and never changes
-      # the execution outcome above.
-      Webhook.deliver(schedule, finished)
+      if is_nil(schedule) do
+        update_run!(run, %{
+          status: :failed,
+          error: "Schedule was deleted before the run executed",
+          finished_at: now(),
+          duration_ms: 0
+        })
+      else
+        execute_with_schedule(run, schedule)
+      end
     end
   rescue
     e ->
@@ -103,6 +65,58 @@ defmodule Spacestead.Scheduling.Executor do
         run ->
           run
       end
+  end
+
+  defp execute_with_schedule(run, schedule) do
+    app = Repo.get!(App, schedule.app_id)
+    started = System.monotonic_time(:millisecond)
+    run = update_run!(run, %{started_at: run.started_at || now()})
+
+    result =
+      try do
+        invoker().invoke(app, schedule.action_name, run.input,
+          request_id: run.request_id,
+          timeout_ms: action_timeout_ms()
+        )
+      rescue
+        e -> {:error, "Action invocation raised: #{Exception.message(e)}"}
+      catch
+        kind, reason -> {:error, "Action invocation #{kind}: #{inspect(reason)}"}
+      end
+
+    duration = System.monotonic_time(:millisecond) - started
+
+    finished =
+      case result do
+        {:ok, output} ->
+          update_run!(run, %{
+            status: :succeeded,
+            output_json: cap_output(output),
+            error: nil,
+            finished_at: now(),
+            duration_ms: duration
+          })
+
+        {:error, message} ->
+          update_run!(run, %{
+            status: :failed,
+            error: message |> to_string() |> String.slice(0, @max_error_chars),
+            finished_at: now(),
+            duration_ms: duration
+          })
+
+        other ->
+          update_run!(run, %{
+            status: :failed,
+            error: "Invoker returned unexpected result: #{inspect(other)}",
+            finished_at: now(),
+            duration_ms: duration
+          })
+      end
+
+    # Notification delivery is recorded separately and never changes
+    # the execution outcome above.
+    Webhook.deliver(schedule, finished)
   end
 
   defp cap_output(output) do

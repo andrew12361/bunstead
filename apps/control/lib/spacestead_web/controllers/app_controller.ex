@@ -1,6 +1,6 @@
 defmodule SpacesteadWeb.AppController do
   use SpacesteadWeb, :controller
-  alias Spacestead.{Builder, Registry, Runtime, Scheduling, Spaces, Workspace}
+  alias Spacestead.{Builder, Platform, Registry, Runtime, Scheduling, Spaces, Workspace}
   alias Spacestead.Runtime.Limits
   alias Spacestead.Workspace.{DataBrowser, Import, SecurityScan}
 
@@ -178,11 +178,15 @@ defmodule SpacesteadWeb.AppController do
           true ->
             case Import.import_zip(user, space_id, name, upload.path) do
               {:ok, app, %{status: :deployed} = version} ->
+                audit_import(user, app, space_id, version)
+
                 conn
                 |> put_flash(:info, "Imported #{app.name} and deployed v#{version.version}.")
                 |> redirect(to: ~p"/spaces/#{space_id}/apps/#{app.id}?tab=preview")
 
               {:ok, app, version} ->
+                audit_import(user, app, space_id, version)
+
                 conn
                 |> put_flash(
                   :error,
@@ -236,6 +240,8 @@ defmodule SpacesteadWeb.AppController do
     else
       case Import.deploy_template(user, space_id, template_id, name) do
         {:ok, app, %{status: :deployed} = version} ->
+          audit_template_deploy(user, app, space_id, template_id, version)
+
           conn
           |> put_flash(
             :info,
@@ -244,6 +250,8 @@ defmodule SpacesteadWeb.AppController do
           |> redirect(to: ~p"/spaces/#{space_id}/apps/#{app.id}?tab=preview")
 
         {:ok, app, version} ->
+          audit_template_deploy(user, app, space_id, template_id, version)
+
           conn
           |> put_flash(
             :error,
@@ -367,6 +375,26 @@ defmodule SpacesteadWeb.AppController do
       _ ->
         "No security scan recorded for this version."
     end
+  end
+
+  defp audit_import(user, app, space_id, version) do
+    Platform.audit(user, app, "app.imported", %{
+      source: "zip",
+      space_id: space_id,
+      app_name: app.name,
+      version: version.version,
+      status: to_string(version.status)
+    })
+  end
+
+  defp audit_template_deploy(user, app, space_id, template_id, version) do
+    Platform.audit(user, app, "app.template_deployed", %{
+      template_id: template_id,
+      space_id: space_id,
+      app_name: app.name,
+      version: version.version,
+      status: to_string(version.status)
+    })
   end
 
   defp not_found(conn), do: conn |> put_status(:not_found) |> text("Not found")
